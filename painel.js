@@ -7,6 +7,7 @@
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const f0 = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 0});
   const f1 = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+  const f2 = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const fp = (v) => f0.format(v) + '%';
   const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const dataBR = (s) => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—';
@@ -19,8 +20,10 @@
   const E = Object.assign({periodo: '30', dias: 'uteis', fict: 'incluir', metrica: 'senhas', heat: 'senhas'},
     lerJSON(localStorage, PREF), {
       token: null, user: null, faixa: [], agente: [], geradoEm: '', recebidoEm: 0, assin: '', online: true,
+      cfg: Motor.config({}), equipe: [], escalas: [],
       view: 'geral', busca: '', ordem: {k: 'n', d: -1}, carregando: false, proxima: 0, usuarios: [],
     });
+  const VIEWS = {}; // abas extras (escalas.js, ajustes.js) se registram aqui
   function lerJSON(st, k) { try { return JSON.parse(st.getItem(k)) || {}; } catch (e) { return {}; } }
   function salvarPrefs() { try { localStorage.setItem(PREF, JSON.stringify({periodo: E.periodo, dias: E.dias, fict: E.fict, metrica: E.metrica, heat: E.heat})); } catch (e) { /* sem armazenamento */ } }
 
@@ -50,9 +53,13 @@
 
   function aplicar(d) {
     E.online = true; E.recebidoEm = Date.now(); E.geradoEm = d.geradoEm || '';
-    const assin = JSON.stringify([d.faixa && d.faixa.linhas.length, d.agente && d.agente.linhas.length, d.geradoEm]);
+    const assin = JSON.stringify([d.faixa && d.faixa.linhas.length, d.agente && d.agente.linhas.length, d.geradoEm,
+      d.cfg, d.equipe, (d.escalas || []).map((e) => e.semana + ':' + e.rev)]);
     E.faixa = tabela(d.faixa, ['Data', 'Faixa']);
     E.agente = tabela(d.agente, ['Data', 'Agente']);
+    if (d.cfg) E.cfg = Motor.config(d.cfg);
+    if (d.equipe) E.equipe = d.equipe;
+    if (d.escalas) E.escalas = d.escalas;
     const mudou = assin !== E.assin; E.assin = assin;
     return mudou;
   }
@@ -149,10 +156,11 @@
   /* ================= navegação e filtros ================= */
   function irPara(v, inicial) {
     const tab = $$('.tab').find((t) => t.dataset.view === v && !t.hidden) || $('.tab[data-view=geral]');
+    if (E.view !== tab.dataset.view) E.entrouEm = Date.now();
     E.view = tab.dataset.view;
     $$('.tab').forEach((t) => { t.setAttribute('aria-selected', String(t === tab)); t.tabIndex = t === tab ? 0 : -1; });
     $$('.view').forEach((s) => { s.hidden = s.id !== 'view-' + E.view; });
-    $('#filtros').hidden = E.view === 'acessos';
+    $('#filtros').hidden = ['acessos', 'escalas', 'ajustes'].indexOf(E.view) >= 0;
     $('#fl-dias').hidden = E.view !== 'geral';
     if (location.hash.slice(1) !== E.view) history.replaceState(null, '', '#' + E.view);
     if (!inicial) render(true);
@@ -189,11 +197,17 @@
     const n = Number(E.periodo), fim = anterior ? somaDias(fim0, -n) : fim0;
     return [somaDias(fim, -(n - 1)), fim];
   }
-  const filtra = (rows, j) => (!j ? [] : rows.filter((r) => r.Data >= j[0] && r.Data <= j[1] && C.EXCLUIR.indexOf(r.Data) < 0 && okFict(r.Fict)));
+  const feriado = (d) => E.cfg.feriados.indexOf(d) >= 0 || C.EXCLUIR.indexOf(d) >= 0;
+  const picos = () => E.cfg.picos;
+  const filtra = (rows, j) => (!j ? [] : rows.filter((r) => r.Data >= j[0] && r.Data <= j[1] && !feriado(r.Data) && okFict(r.Fict)));
   function metricas(rows) {
-    let s = 0, tS = 0, tN = 0, eS = 0, eN = 0, e10 = 0;
-    rows.forEach((r) => { s += r.Senhas; tS += r.TempoSoma; tN += r.TempoN; eS += r.EsperaSoma; eN += r.EsperaN; e10 += r.Espera10; });
-    return {senhas: s, tempo: tN ? tS / tN : 0, espera: eN ? eS / eN : 0, pct: eN ? 100 * e10 / eN : 0, n: eN, dias: new Set(rows.map((r) => r.Data)).size};
+    let s = 0, tS = 0, tN = 0, eS = 0, eN = 0, e10 = 0, av = 0, avN = 0, ot = 0;
+    rows.forEach((r) => {
+      s += r.Senhas; tS += r.TempoSoma; tN += r.TempoN; eS += r.EsperaSoma; eN += r.EsperaN; e10 += r.Espera10;
+      if (!r.Fict) { av += r.Avaliadas || 0; ot += r.Otimo || 0; avN += r.TempoN; } // pesquisa: só senhas reais
+    });
+    return {senhas: s, tempo: tN ? tS / tN : 0, espera: eN ? eS / eN : 0, pct: eN ? 100 * e10 / eN : 0, n: eN, dias: new Set(rows.map((r) => r.Data)).size,
+      aval: avN ? 100 * av / avN : NaN, otimo: av ? 100 * ot / av : NaN, avaliadas: av};
   }
   function porDia(rows) {
     const g = d3.group(rows, (r) => r.Data);
@@ -210,6 +224,7 @@
   function render(animar) {
     if (!E.user) return;
     marcarSegs();
+    if (VIEWS[E.view]) { VIEWS[E.view](animar && !RM, E.entrouEm); return; }
     if (!E.faixa.length && E.view !== 'acessos') {
       $$('.chart').forEach((c) => { if (!c.firstChild) c.classList.add('sk'); });
       if (E.recebidoEm) $$('.chart').forEach((c) => { c.classList.remove('sk'); vazio(c, 'Ainda não há resumos. No Apps Script, rode atualizarResumos.'); });
@@ -224,21 +239,30 @@
     else if (E.view === 'acessos') usuariosTabela();
   }
 
-  const KPIS = [
+  const fpc = (v) => (isFinite(v) ? fp(v) : '—');
+  const KPIS = () => [
     {k: 'senhas', l: 'senhas no período', fmt: (v) => f0.format(v), melhor: 0},
-    {k: 'tempo', l: 'min de atendimento, em média', fmt: (v) => f1.format(v), melhor: -1},
-    {k: 'espera', l: 'min de espera, em média', fmt: (v) => f1.format(v), melhor: -1},
+    {k: 'tempo', l: 'TMA · tempo médio de atendimento (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTMA},
+    {k: 'espera', l: 'TME · tempo médio de espera (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTME},
     {k: 'pct', l: 'esperaram mais de 10 min', fmt: fp, melhor: -1},
+    {k: 'aval', l: 'pesquisas avaliadas no dia', fmt: fpc, melhor: 1, sub2: (m) => (isFinite(m.otimo) ? fp(m.otimo) + ' das avaliadas: Ótimo' : '')},
   ];
 
   function cardsKpi(box, defs, atual, ant, serie, a) {
     if (box.children.length !== defs.length) {
       box.replaceChildren(...defs.map((d) => el('div', {class: 'card kpi', 'data-k': d.k},
-        el('div', {class: 'v num'}, '—'), el('div', {class: 'l'}, d.l), el('div', {class: 'd'}), svgEl('svg', {class: 'sp', 'aria-hidden': 'true'}))));
+        el('div', {class: 'v num'}, '—'), el('div', {class: 'l'}, d.l), el('div', {class: 'mt'}), el('div', {class: 'd'}), svgEl('svg', {class: 'sp', 'aria-hidden': 'true'}))));
     }
     defs.forEach((d) => {
       const c = $('[data-k="' + d.k + '"]', box);
       contar($('.v', c), atual[d.k], d.fmt, a);
+      const mt = $('.mt', c), v = atual[d.k];
+      if (d.meta && isFinite(v) && atual.n) {
+        const ok = v <= d.meta;
+        mt.className = 'mt ' + (ok ? 'bom' : 'ruim');
+        mt.textContent = (ok ? '✓ dentro da meta de ' : '✗ acima da meta de ') + f1.format(d.meta) + ' min';
+        c.dataset.st = ok ? 'ok' : 'bad';
+      } else { mt.className = 'mt'; mt.textContent = d.sub2 ? d.sub2(atual) : ''; delete c.dataset.st; }
       const dl = $('.d', c);
       if (ant && ant.n && ant[d.k] && ant.dias >= 0.8 * atual.dias) { // so compara com periodo anterior completo
         const v = (atual[d.k] - ant[d.k]) / ant[d.k] * 100, sobe = v > 0;
@@ -254,35 +278,37 @@
     const j = janela(false), rows = filtra(E.faixa, j), ant = filtra(E.faixa, janela(true));
     const m = metricas(rows), mA = metricas(ant), dias = porDia(rows);
     $('#g-lead').textContent = m.senhas
-      ? 'De ' + dataBR(j[0] < dias[0].data ? dias[0].data : j[0]) + ' a ' + dataBR(j[1]) + ': ' + f0.format(m.senhas) + ' senhas, atendimento médio de ' + f1.format(m.tempo) +
-        ' min e espera média de ' + f1.format(m.espera) + ' min. ' + fp(m.pct) + ' esperaram mais de 10 min.' + (E.fict !== 'incluir' ? (E.fict === 'so' ? ' (só senhas fictícias)' : ' (sem senhas fictícias)') : '')
+      ? 'De ' + dataBR(j[0] < dias[0].data ? dias[0].data : j[0]) + ' a ' + dataBR(j[1]) + ': ' + f0.format(m.senhas) + ' senhas, TMA de ' + f1.format(m.tempo) +
+        ' min (meta ' + f1.format(E.cfg.metaTMA) + ') e TME de ' + f1.format(m.espera) + ' min (meta ' + f1.format(E.cfg.metaTME) + '). ' + fp(m.pct) + ' esperaram mais de 10 min.' + (E.fict !== 'incluir' ? (E.fict === 'so' ? ' (só senhas fictícias)' : ' (sem senhas fictícias)') : '')
       : 'Sem dados para este recorte.';
-    cardsKpi($('#kpis'), KPIS, m, E.periodo === 'todos' ? null : mA, dias, a);
-    const nomes = {senhas: 'Senhas por dia', espera: 'Espera média (min)', tempo: 'Atendimento médio (min)', pct: '% que esperou mais de 10 min'};
-    $('#t-sub').textContent = nomes[E.metrica] + ' · ' + dias.length + ' dias';
-    linha($('#c-trend'), dias, E.metrica, a);
+    cardsKpi($('#kpis'), KPIS(), m, E.periodo === 'todos' ? null : mA, dias, a);
+    const nomes = {senhas: 'Senhas por dia', espera: 'TME por dia (min)', tempo: 'TMA por dia (min)', pct: '% que esperou mais de 10 min', aval: '% de pesquisas avaliadas no dia'};
+    const metaL = {espera: E.cfg.metaTME, tempo: E.cfg.metaTMA}[E.metrica];
+    $('#t-sub').textContent = nomes[E.metrica] + ' · ' + dias.length + ' dias' + (metaL ? ' · meta ' + f1.format(metaL) + ' min' : '');
+    linha($('#c-trend'), dias, E.metrica, a, metaL);
     const doTipo = rows.filter((r) => tipoDia(r.Data) === E.dias), nD = new Set(doTipo.map((r) => r.Data)).size;
     const fx = porFaixa(doTipo, nD);
-    $('#leg-picos').textContent = 'Em laranja, os picos (' + C.PICOS.join(', ') + '): ninguém sai para almoço.';
+    $('#leg-picos').textContent = 'Em laranja, os picos (' + picos().join(', ') + ').';
     barras($('#c-mov'), fx, 'senhas', {un: 'senhas por dia', fmt: (v) => f1.format(v), a: a});
-    barras($('#c-esp'), fx, 'espera', {un: 'min de espera', fmt: (v) => f1.format(v), a: a, limite: 10});
+    barras($('#c-esp'), fx, 'espera', {un: 'min de espera (TME)', fmt: (v) => f1.format(v), a: a, limite: E.cfg.metaTME, limiteTxt: 'meta ' + f1.format(E.cfg.metaTME) + ' min'});
   }
 
   function hoje(a) {
     const hj = hojeBA(), ult = ultimoDia(), dia = E.faixa.some((r) => r.Data === hj) ? hj : ult;
     const rows = E.faixa.filter((r) => r.Data === dia && okFict(r.Fict));
     const m = metricas(rows);
-    const base = E.faixa.filter((r) => r.Data !== dia && r.Data >= somaDias(dia, -60) && C.EXCLUIR.indexOf(r.Data) < 0 && okFict(r.Fict) && tipoDia(r.Data) === tipoDia(dia));
+    const base = E.faixa.filter((r) => r.Data !== dia && r.Data >= somaDias(dia, -60) && !feriado(r.Data) && okFict(r.Fict) && tipoDia(r.Data) === tipoDia(dia));
     const nB = new Set(base.map((r) => r.Data)).size, ref = porFaixa(base, nB);
     $('#h-lead').textContent = (dia === hj ? 'Hoje, ' : 'Ainda sem senhas hoje. Último dia com dados: ') + DIAS[diaSem(dia)].toLowerCase() + ' ' + dataBR(dia) +
-      (m.senhas ? ': ' + f0.format(m.senhas) + ' senhas até agora, espera média de ' + f1.format(m.espera) + ' min.' : '.') +
+      (m.senhas ? ': ' + f0.format(m.senhas) + ' senhas até agora, TME de ' + f1.format(m.espera) + ' min e TMA de ' + f1.format(m.tempo) + ' min.' : '.') +
       (E.geradoEm ? ' Dados do gestor das ' + hora(new Date(E.geradoEm)) + '.' : '');
     const refTot = d3.sum(ref.filter((r) => rows.some((x) => x.Faixa === r.faixa)), (r) => r.senhas);
     cardsKpi($('#kpis-h'), [
       {k: 'senhas', l: 'senhas até agora', fmt: (v) => f0.format(v), melhor: 0, sub: refTot ? 'média nas mesmas faixas: ' + f0.format(refTot) : ''},
-      {k: 'espera', l: 'min de espera, em média', fmt: (v) => f1.format(v), melhor: -1},
+      {k: 'espera', l: 'TME (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTME},
+      {k: 'tempo', l: 'TMA (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTMA},
       {k: 'pct', l: 'esperaram mais de 10 min', fmt: fp, melhor: -1},
-      {k: 'tempo', l: 'min de atendimento, em média', fmt: (v) => f1.format(v), melhor: -1},
+      {k: 'aval', l: 'pesquisas avaliadas até agora', fmt: fpc, melhor: 1, sub2: (x) => (isFinite(x.otimo) ? fp(x.otimo) + ' das avaliadas: Ótimo' : '')},
     ], m, null, null, a);
     barras($('#c-hoje'), porFaixa(rows, 1), 'senhas', {un: 'senhas', fmt: (v) => f0.format(v), a: a, ref: ref, refUn: 'média'});
   }
@@ -317,32 +343,56 @@
         .attr('text-anchor', 'middle').style('font-size', '11px').style('pointer-events', 'none')
         .style('fill', (c) => (c.v > cor.domain()[0] + (cor.domain()[1] - cor.domain()[0]) * 0.55 ? '#fff' : 'var(--fg)')).text((c) => (c.v ? f0.format(c.v) : ''));
     }
-    svg.selectAll('rect.pk').data(C.PICOS.filter((p) => faixas.indexOf(p) >= 0)).join('rect').attr('class', 'pk').attr('x', (f) => x(f) - 1).attr('y', mt - 2)
+    svg.selectAll('rect.pk').data(picos().filter((p) => faixas.indexOf(p) >= 0)).join('rect').attr('class', 'pk').attr('x', (f) => x(f) - 1).attr('y', mt - 2)
       .attr('width', x.bandwidth() + 2).attr('height', h - mb - mt + 4).attr('rx', 5).style('fill', 'none').style('stroke', 'var(--c2)').style('stroke-width', 1.5).style('stroke-dasharray', '3 3');
   }
 
+  function rankAtual() { return Motor.ranking(E.agente, E.equipe, E.cfg, ultimoDia() || hojeBA()); }
   function atendentes() {
-    const rows = filtra(E.agente, janela(false)), g = d3.group(rows, (r) => r.Agente);
-    let tot = 0, soma = 0;
-    let lista = Array.from(g, ([nome, rs]) => { const n = d3.sum(rs, (r) => r.Atendimentos), s = d3.sum(rs, (r) => r.TempoSoma); tot += n; soma += s; return {nome: nome, n: n, t: n ? s / n : 0}; });
-    const media = tot ? soma / tot : 0;
-    lista.forEach((r) => { r.i = media ? r.t / media : 0; });
-    const cols = [{k: 'nome', l: 'Atendente'}, {k: 'n', l: 'Atendimentos', n: 1}, {k: 't', l: 'Tempo médio (min)', n: 1}, {k: 'i', l: 'vs. equipe', n: 1}];
+    const j = janela(false), todas = !j ? [] : E.agente.filter((r) => r.Data >= j[0] && r.Data <= j[1] && !feriado(r.Data));
+    const g = d3.group(todas, (r) => r.Agente), rk = rankAtual(), porGestor = {};
+    E.equipe.forEach((p) => { if (p.gestor) porGestor[Motor.norm(p.gestor)] = p; });
+    const acum = (rs) => {
+      const o = {tot: 0, fic: 0, tS: 0, tN: 0, av: 0, avN: 0, ot: 0};
+      rs.forEach((r) => {
+        o.tot += r.Atendimentos; if (r.Fict) o.fic += r.Atendimentos; else { o.av += r.Avaliadas || 0; o.ot += r.Otimo || 0; o.avN += r.Atendimentos; }
+        if (okFict(r.Fict)) { o.tS += r.TempoSoma; o.tN += r.Atendimentos; }
+      });
+      o.t = o.tN ? o.tS / o.tN : NaN; o.pa = o.avN ? 100 * o.av / o.avN : NaN; o.po = o.av ? 100 * o.ot / o.av : NaN;
+      return o;
+    };
+    const loja = acum(todas);
+    let lista = Array.from(g, ([nome, rs]) => {
+      const o = acum(rs), p = porGestor[Motor.norm(nome)], r = p && rk.porId[p.id];
+      return Object.assign(o, {nome: p ? p.nome : nome, completo: nome, i: loja.t ? o.t / loja.t : NaN, nivel: r ? r.nivel : ''});
+    });
+    const cols = [{k: 'nome', l: 'Atendente'}, {k: 'tot', l: 'Atendimentos · total / fictícias', n: 1}, {k: 't', l: 'TMA (min)', n: 1},
+      {k: 'i', l: 'vs. equipe', n: 1}, {k: 'nivel', l: 'Nível', n: 1}, {k: 'pa', l: 'Pesquisas avaliadas', n: 1}];
     $('#a-th').replaceChildren(...cols.map((c) => el('th', {class: c.n ? 'n' : '', 'aria-sort': E.ordem.k === c.k ? (E.ordem.d > 0 ? 'ascending' : 'descending') : 'none'},
-      el('button', {onclick: () => { E.ordem = {k: c.k, d: E.ordem.k === c.k ? -E.ordem.d : (c.k === 'nome' ? 1 : -1)}; atendentes(); }},
+      el('button', {onclick: () => { E.ordem = {k: c.k, d: E.ordem.k === c.k ? -E.ordem.d : (c.k === 'nome' || c.k === 'nivel' ? 1 : -1)}; atendentes(); }},
         c.l, E.ordem.k === c.k ? (E.ordem.d > 0 ? ' ↑' : ' ↓') : ''))));
+    $('#a-sub').textContent = 'TMA segue o filtro de senhas fictícias (' + ({incluir: 'incluídas', excluir: 'excluídas', so: 'só elas'})[E.fict] + '). Pesquisa: só senhas reais, avaliadas no próprio dia. ' +
+      'Nível A a E pelos últimos ' + E.cfg.nivel.dias + ' dias, sem fictícias.';
     const q = E.busca.trim().toLowerCase();
-    lista = lista.filter((r) => !q || r.nome.toLowerCase().indexOf(q) >= 0)
-      .sort((a, b) => (a[E.ordem.k] < b[E.ordem.k] ? -1 : a[E.ordem.k] > b[E.ordem.k] ? 1 : 0) * E.ordem.d);
-    if (!lista.length) { $('#a-tb').replaceChildren(el('tr', {}, el('td', {colspan: 4, class: 'mut'}, 'Nenhum atendente neste recorte.'))); return; }
-    const maxI = d3.max(lista, (r) => r.i) || 1;
-    $('#a-tb').replaceChildren(...lista.map((r) => {
-      const barra = el('b'); barra.style.width = '0%'; barra.style.background = r.i <= 1 ? 'var(--ok)' : 'var(--c2)';
-      requestAnimationFrame(() => { barra.style.width = Math.min(100, 100 * r.i / maxI) + '%'; });
-      return el('tr', {}, el('td', {}, r.nome), el('td', {class: 'n num'}, f0.format(r.n)), el('td', {class: 'n num'}, f1.format(r.t)),
-        el('td', {class: 'n'}, el('div', {style: 'display:flex;gap:8px;align-items:center;justify-content:flex-end'},
-          el('span', {class: 'num sm', style: 'width:42px'}, f1.format(r.i).replace(',', ',') + '×'), el('div', {class: 'ib', title: 'Tempo médio dividido pela média da equipe'}, barra))));
-    }));
+    const val = (r, k) => (typeof r[k] === 'number' && !isFinite(r[k]) ? -1 : k === 'nivel' ? (r.nivel || 'Z') : r[k]);
+    lista = lista.filter((r) => !q || (r.nome + ' ' + r.completo).toLowerCase().indexOf(q) >= 0)
+      .sort((a, b) => (val(a, E.ordem.k) < val(b, E.ordem.k) ? -1 : val(a, E.ordem.k) > val(b, E.ordem.k) ? 1 : 0) * E.ordem.d);
+    const fmtT = (v) => (isFinite(v) ? f1.format(v) : '—');
+    const linhaAt = (r, lojaRow) => {
+      const meta = E.cfg.metaTMA, ok = isFinite(r.t) && r.t <= meta;
+      const barra = el('b'); barra.style.width = '0%'; barra.style.background = isFinite(r.pa) && r.pa >= (loja.pa || 0) ? 'var(--ok)' : 'var(--c2)';
+      requestAnimationFrame(() => { barra.style.width = (isFinite(r.pa) ? r.pa : 0) + '%'; });
+      return el('tr', {class: lojaRow ? 'loja' : ''},
+        el('td', {title: r.completo || ''}, lojaRow ? el('b', {}, 'Loja') : r.nome),
+        el('td', {class: 'n num'}, f0.format(r.tot), el('span', {class: 'mut'}, ' / ' + f0.format(r.fic))),
+        el('td', {class: 'n num'}, el('span', {class: 'pill ' + (isFinite(r.t) ? (ok ? 'ok' : 'bad') : ''), title: 'Meta: ' + f1.format(meta) + ' min'}, fmtT(r.t))),
+        el('td', {class: 'n num'}, lojaRow ? '1,00×' : isFinite(r.i) ? f2.format(r.i) + '×' : '—'),
+        el('td', {class: 'n'}, lojaRow ? '' : r.nivel ? el('span', {class: 'nv nv-' + r.nivel}, r.nivel) : el('span', {class: 'mut sm', title: 'Menos de ' + E.cfg.nivel.minAtendimentos + ' atendimentos no período do ranking'}, 'sem nível')),
+        el('td', {class: 'n'}, el('div', {style: 'display:flex;gap:8px;align-items:center;justify-content:flex-end', title: isFinite(r.po) ? fp(r.po) + ' das avaliadas: Ótimo · ' + f0.format(r.av) + ' avaliadas' : ''},
+          el('span', {class: 'num sm', style: 'width:42px'}, fpc(r.pa)), el('div', {class: 'ib'}, barra))));
+    };
+    if (!lista.length) { $('#a-tb').replaceChildren(el('tr', {}, el('td', {colspan: 6, class: 'mut'}, 'Nenhum atendente neste recorte.'))); return; }
+    $('#a-tb').replaceChildren(linhaAt(loja, true), ...lista.map((r) => linhaAt(r, false)));
   }
   $('#a-busca').addEventListener('input', (ev) => { E.busca = ev.target.value; atendentes(); });
 
@@ -362,9 +412,9 @@
       .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'var(--grid)'); });
     if (o.limite) {
       svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(o.limite)).attr('y2', y(o.limite)).style('stroke', 'var(--bad)').style('stroke-dasharray', '4 4');
-      svg.append('text').attr('x', w - m.r).attr('y', y(o.limite) - 4).attr('text-anchor', 'end').style('fill', 'var(--bad)').text(o.limite + ' min');
+      svg.append('text').attr('x', w - m.r).attr('y', y(o.limite) - 4).attr('text-anchor', 'end').style('fill', 'var(--bad)').text(o.limiteTxt || o.limite + ' min');
     }
-    const pico = (f) => C.PICOS.indexOf(f) >= 0;
+    const pico = (f) => picos().indexOf(f) >= 0;
     const bars = svg.append('g').selectAll('rect').data(rows).join('rect')
       .attr('x', (r) => x(r.faixa)).attr('width', x.bandwidth()).attr('rx', Math.min(4, x.bandwidth() / 3))
       .style('fill', (r) => (o.limite && r[campo] > o.limite ? 'var(--bad)' : pico(r.faixa) ? 'var(--c2)' : 'var(--c1)'))
@@ -392,13 +442,15 @@
       .on('mouseleave touchend', () => { bars.style('opacity', 1); semDica(); });
   }
 
-  function linha(box, dias, campo, a) {
+  function linha(box, dias, campo, a, meta) {
     if (dias.length < 2) { vazio(box, dias.length ? 'Escolha um período maior para ver a evolução.' : 'Sem dados para este recorte.'); return; }
     box.replaceChildren();
     const w = Math.max(280, box.clientWidth), h = 240, m = {t: 14, r: 12, b: 26, l: 40};
-    const fmt = campo === 'senhas' ? (v) => f0.format(v) : campo === 'pct' ? fp : (v) => f1.format(v);
+    const fmt = campo === 'senhas' ? (v) => f0.format(v) : campo === 'pct' || campo === 'aval' ? fpc : (v) => f1.format(v);
+    dias = dias.filter((d) => isFinite(d[campo]));
+    if (dias.length < 2) { vazio(box, 'Sem dados suficientes para esta métrica.'); return; }
     const x = d3.scalePoint().domain(dias.map((d) => d.data)).range([m.l, w - m.r]);
-    const y = d3.scaleLinear().domain([0, d3.max(dias, (d) => d[campo]) || 1]).nice().range([h - m.b, m.t]);
+    const y = d3.scaleLinear().domain([0, Math.max(d3.max(dias, (d) => d[campo]) || 1, meta ? meta * 1.1 : 0)]).nice().range([h - m.b, m.t]);
     const svg = d3.select(box).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('height', h).attr('role', 'img').attr('aria-label', 'Linha dia a dia');
     svg.append('g').attr('transform', 'translate(' + m.l + ',0)').call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r)).tickFormat(fmt))
       .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'var(--grid)'); });
@@ -408,6 +460,11 @@
     const area = d3.area().x((d) => x(d.data)).y0(y(0)).y1((d) => y(d[campo]));
     const ln = d3.line().x((d) => x(d.data)).y((d) => y(d[campo]));
     svg.append('path').datum(dias).attr('d', area).style('fill', 'url(#' + id + ')');
+    if (meta) {
+      svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(meta)).attr('y2', y(meta)).style('stroke', 'var(--bad)').style('stroke-dasharray', '4 4');
+      svg.append('text').attr('x', w - m.r).attr('y', y(meta) - 4).attr('text-anchor', 'end').style('fill', 'var(--bad)').text('meta ' + f1.format(meta) + ' min');
+      svg.selectAll('.acima').data(dias.filter((d) => d[campo] > meta)).join('circle').attr('cx', (d) => x(d.data)).attr('cy', (d) => y(d[campo])).attr('r', 3.2).style('fill', 'var(--bad)');
+    }
     const p = svg.append('path').datum(dias).attr('d', ln).style('fill', 'none').style('stroke', 'var(--c1)').style('stroke-width', 2.2).style('stroke-linejoin', 'round');
     if (a) { const L = p.node().getTotalLength(); p.attr('stroke-dasharray', L + ' ' + L).attr('stroke-dashoffset', L).transition().duration(800).ease(d3.easeCubicOut).attr('stroke-dashoffset', 0); }
     const passo = Math.ceil(dias.length / Math.max(2, Math.floor((w - m.l) / 56)));
@@ -422,8 +479,8 @@
         const [mx] = d3.pointer(ev.touches ? ev.touches[0] : ev, svg.node()), sx = mx * (w / svg.node().getBoundingClientRect().width);
         const d = dias.reduce((b, q) => (Math.abs(x(q.data) - sx) < Math.abs(x(b.data) - sx) ? q : b));
         foco.style('display', null).attr('transform', 'translate(' + x(d.data) + ',0)'); pt.attr('cy', y(d[campo]));
-        dica(ev, DIAS[diaSem(d.data)] + ' ' + dataBR(d.data), fmt(d[campo]) + ({senhas: ' senhas', espera: ' min de espera', tempo: ' min de atendimento', pct: ' acima de 10 min'})[campo],
-          f0.format(d.senhas) + ' senhas · espera ' + f1.format(d.espera) + ' min');
+        dica(ev, DIAS[diaSem(d.data)] + ' ' + dataBR(d.data), fmt(d[campo]) + ({senhas: ' senhas', espera: ' min de TME', tempo: ' min de TMA', pct: ' acima de 10 min', aval: ' avaliadas'})[campo],
+          f0.format(d.senhas) + ' senhas · TME ' + f1.format(d.espera) + ' · TMA ' + f1.format(d.tempo));
       })
       .on('mouseleave touchend', () => { foco.style('display', 'none'); semDica(); });
   }
@@ -431,6 +488,7 @@
   function spark(svg, vals, melhor) {
     const w = svg.clientWidth || 120, h = 46;
     const s = d3.select(svg).attr('viewBox', '0 0 ' + w + ' ' + h); s.selectAll('*').remove();
+    vals = vals.filter((v) => isFinite(v));
     if (vals.length < 2) return;
     const x = d3.scaleLinear().domain([0, vals.length - 1]).range([2, w - 2]), y = d3.scaleLinear().domain(d3.extent(vals)).nice().range([h - 4, 6]);
     const cor = 'var(--c1)';
@@ -547,6 +605,11 @@
     return n;
   }
   function svgEl(tag, attrs) { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach((k) => n.setAttribute(k, attrs[k])); return n; }
+
+  /* ================= ponte para escalas.js e ajustes.js ================= */
+  window.Painel = {E: E, C: C, VIEWS: VIEWS, api: api, el: el, svgEl: svgEl, toast: toast, confirmar: confirmar, dica: dica, semDica: semDica, $: $, $$: $$,
+    f0: f0, f1: f1, dataBR: dataBR, diaSem: diaSem, somaDias: somaDias, hojeBA: hojeBA, hora: hora, vazio: vazio, render: render, aplicar: aplicar,
+    rankAtual: rankAtual, feriado: feriado, ultimoDia: ultimoDia, carregar: carregar, RM: RM};
 
   /* ================= início ================= */
   marcarSegs();
