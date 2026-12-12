@@ -62,7 +62,7 @@
       const m = agoraMin(s); if (m == null) return;
       const id = hoje + '|' + (s.senha || s.chegada) + '|';
       if (m >= a.critico) avisar(id + 'crit', 'Espera crítica: ' + s.senha, 'Esperando há ' + fmt(m) + ' min. Passou de ' + a.critico + ' min.', true);
-      else if (m >= a.critico - 5) avisar(id + 'quase', 'Chame agora: ' + s.senha, 'Esperando há ' + fmt(m) + ' min. Faltam ' + Math.ceil(a.critico - m) + ' min para ' + a.critico + '.', true);
+      else if (m >= a.critico - 5) avisar(id + 'quase', 'Tmax ' + a.critico + ': ' + s.senha, 'Esperando há ' + fmt(m) + ' min. Faltam ' + Math.ceil(a.critico - m) + ' min para ' + a.critico + '.', true);
       else if (m >= a.espera) avisar(id + 'esp', 'Senha esperando: ' + s.senha, 'Na fila há ' + fmt(m) + ' min.', false);
     });
     d.atendendo.forEach((s) => {
