@@ -87,6 +87,23 @@ main{max-width:1180px;margin:0 auto;padding:16px 16px 96px}
 .lead{margin:0;font-size:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
 .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tab .cnt{margin-left:6px;font-size:11px;min-width:18px;padding:1px 6px;border-radius:99px;background:var(--warn);color:#fff;font-weight:700;display:inline-block;text-align:center}
+.tab .cnt.crit{background:var(--bad);animation:pisca 1s steps(2) infinite}
+@keyframes pisca{50%{opacity:.35}}
+#av-corpo{display:grid;gap:12px;margin-top:12px}
+.av-lead.crit,.av-lead.quase{color:var(--bad);font-weight:650}
+.av-k.crit,.av-k.quase{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
+.av-k.crit .v,.av-k.quase .v{color:var(--bad)}.av-k.alerta .v{color:var(--warn)}.av-k.ok .v{color:var(--ok)}
+.av-k.crit{animation:alarme 1.2s ease-in-out infinite}
+@keyframes alarme{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 30%,transparent)}}
+.av-tab td{vertical-align:middle}.av-t{display:inline-block;min-width:44px;font-weight:600}
+.av-bar{display:inline-block;width:90px;height:6px;border-radius:9px;background:var(--line);vertical-align:middle;margin-left:8px;overflow:hidden}
+.av-bar i{display:block;height:100%;background:var(--ok);transition:width .9s linear}
+tr.nv-atencao .av-bar i{background:var(--warn)}tr.nv-alerta .av-t{color:var(--warn)}
+tr.nv-alerta .av-bar i{background:var(--warn)}
+tr.nv-quase td,tr.nv-crit td{background:color-mix(in srgb,var(--bad) 9%,transparent)}
+tr.nv-quase .av-bar i,tr.nv-crit .av-bar i{background:var(--bad)}tr.nv-quase .av-t,tr.nv-crit .av-t{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.tab .cnt.crit,.av-k.crit{animation:none}.av-bar i{transition:none}}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
 .kpi{position:relative;overflow:hidden;transition:transform .2s var(--ease),border-color .2s}
 .kpi:hover{transform:translateY(-2px);border-color:var(--c1)}
@@ -227,6 +244,7 @@ dialog{max-width:min(480px,94vw)}
     <nav class="tabs" role="tablist" aria-label="Seções">
       <button class="tab" role="tab" data-view="geral">Visão geral</button>
       <button class="tab" role="tab" data-view="hoje">Hoje</button>
+      <button class="tab" role="tab" data-view="aovivo" data-papel="gestao">Ao vivo</button>
       <button class="tab" role="tab" data-view="horarios">Horários</button>
       <button class="tab" role="tab" data-view="atendentes" data-papel="gestao">Atendentes</button>
       <button class="tab" role="tab" data-view="escalas">Escalas</button>
@@ -279,6 +297,17 @@ dialog{max-width:min(480px,94vw)}
         <div style="display:grid;gap:6px;justify-items:end">
           <button class="btn pri sm" id="b-gestor" data-papel="gestao" title="Baixa agora o relatório parcial de hoje no gestor (G)">Buscar do gestor agora</button>
           <div class="mut sm num" id="h-prox"></div></div></div><div class="chart" id="c-hoje"></div></div>
+    </section>
+
+    <!-- AO VIVO -->
+    <section class="view" id="view-aovivo" role="tabpanel" hidden>
+      <div class="card av-topo"><div class="hd"><div><h2>Ao vivo</h2>
+        <div class="mut sm" id="av-estado"></div></div>
+        <div class="acts"><button class="btn sm" id="av-som" aria-pressed="true">Som ligado</button>
+          <button class="btn sm" id="av-notif">Ativar notificações</button>
+          <button class="btn pri sm" id="av-ler">Ler agora</button></div></div>
+        <div class="mut sm">Os alertas só chegam com o painel aberto em alguma aba ou janela (pode ficar em segundo plano). Limites em Ajustes.</div></div>
+      <div id="av-corpo"></div>
     </section>
 
     <!-- HORÁRIOS -->
@@ -345,5 +374,6 @@ dialog{max-width:min(480px,94vw)}
 <script src="painel.js"></script>
 <script src="escalas.js"></script>
 <script src="ajustes.js"></script>
+<script src="aovivo.js"></script>
 </body>
 </html>

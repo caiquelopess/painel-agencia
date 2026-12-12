@@ -21,6 +21,7 @@
       minH: numero(c.almoco.minHoras, 0.5, 0, 8), maxH: numero(c.almoco.maxHoras, 0.5, 0, 8), proib: listaHoras(c.almoco.proibidos),
       tmin: numero(c.almoco.turnoMinimo, 0.5, 0, 12), rap: numero(c.almoco.maxRapidos, 1, 1, 20),
       cortes: c.nivel.cortes.map((x) => numero(x, 0.01, 0.1, 5)), minAt: numero(c.nivel.minAtendimentos, 10, 0, 5000), dias: numero(c.nivel.dias, 1, 7, 365),
+      alAt: numero(c.alertas.atendimento, 1, 1, 120), alEs: numero(c.alertas.espera, 1, 1, 120), alCr: numero(c.alertas.critico, 1, 1, 180),
     };
     i.fer.value = c.feriados.join(', ');
     const salvar = el('button', {class: 'btn pri'}, 'Salvar parâmetros');
@@ -29,7 +30,9 @@
         feriados: i.fer.value.split(/[\s,;]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort(),
         almoco: {duracao: Number(i.dur.value), inicio: i.ini.value, fim: i.fim.value, minHoras: Number(i.minH.value), maxHoras: Number(i.maxH.value),
           proibidos: lerHoras(i.proib.value), turnoMinimo: Number(i.tmin.value), maxRapidos: Number(i.rap.value)},
-        nivel: {cortes: i.cortes.map((x) => Number(x.value)), minAtendimentos: Number(i.minAt.value), dias: Number(i.dias.value)}};
+        nivel: {cortes: i.cortes.map((x) => Number(x.value)), minAtendimentos: Number(i.minAt.value), dias: Number(i.dias.value)},
+        alertas: {atendimento: Number(i.alAt.value), espera: Number(i.alEs.value), critico: Number(i.alCr.value)}};
+      if (cfg.alertas.critico <= cfg.alertas.espera) { P.toast('O alerta crítico precisa ser maior que o alerta de espera.', true); return; }
       salvar.disabled = true;
       try { const r = await P.api('config_salvar', {cfg: cfg}); E.cfg = M.config(r.cfg); P.toast('Parâmetros salvos. Metas e regras já valem no painel inteiro.'); desenhar(); }
       catch (e) { if (e.codigo !== 'sessao') P.toast(e.message, true); }
@@ -37,7 +40,7 @@
     };
     const padrao = el('button', {class: 'btn'}, 'Voltar ao padrão');
     padrao.onclick = async () => {
-      if (!await P.confirmar('Voltar ao padrão?', el('p', {}, 'Metas TMA 8,5 e TME 7, almoço de 60 min entre 12:00 e 14:30, 3h a 4h depois da entrada, sem sair às 11:30 e 15:00. Ainda é preciso clicar em Salvar.'), 'Preencher')) return;
+      if (!await P.confirmar('Voltar ao padrão?', el('p', {}, 'Metas TMA 8,5 e TME 7, alertas ao vivo em 15/15/30 min, almoço de 60 min entre 12:00 e 14:30, 3h a 4h depois da entrada, sem sair às 11:30 e 15:00. Ainda é preciso clicar em Salvar.'), 'Preencher')) return;
       desenhar(M.config({})); P.toast('Valores padrão preenchidos. Clique em Salvar parâmetros para gravar.');
     };
     if (!rasc || !sujo) rasc = JSON.parse(JSON.stringify(E.equipe));
@@ -45,6 +48,8 @@
       el('div', {class: 'grid2'},
         el('div', {class: 'card'}, el('h2', {}, 'Metas'), el('p', {class: 'mut sm'}, 'Valem para os indicadores, gráficos e a tabela de atendentes. Abaixo da meta fica verde; acima, vermelho.'),
           el('div', {class: 'form'}, campo('TMA · tempo médio de atendimento (min)', i.tma), campo('TME · tempo médio de espera (min)', i.tme))),
+        el('div', {class: 'card'}, el('h2', {}, 'Alertas ao vivo'), el('p', {class: 'mut sm'}, 'Notificações do navegador para a gestão, na aba Ao vivo. A espera crítica é o limite que nenhuma senha deve alcançar.'),
+          el('div', {class: 'form'}, campo('Senha em atendimento há (min)', i.alAt), campo('Senha esperando há (min)', i.alEs), campo('Espera crítica (min)', i.alCr))),
         el('div', {class: 'card'}, el('h2', {}, 'Picos e feriados'),
           el('div', {class: 'frm'}, campo('Horários de pico (destacados nos gráficos)', i.picos, 'Meias horas separadas por vírgula.'),
             campo('Feriados e dias fora das médias', i.fer, 'Datas AAAA-MM-DD separadas por vírgula.')))),

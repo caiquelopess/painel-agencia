@@ -19,6 +19,7 @@
     feriados: ['2026-12-08'],
     almoco: {duracao: 60, inicio: '12:00', fim: '14:30', minHoras: 3, maxHoras: 4, proibidos: ['11:30', '15:00'], turnoMinimo: 6, maxRapidos: 2},
     nivel: {cortes: [0.9, 1.0, 1.1, 1.2], minAtendimentos: 120, dias: 90},
+    alertas: {atendimento: 15, espera: 15, critico: 30},
   };
 
   function config(c) {
@@ -28,6 +29,7 @@
       picos: lista(c.picos, PADRAO.picos), feriados: lista(c.feriados, PADRAO.feriados),
       almoco: Object.assign({}, PADRAO.almoco, c.almoco || {}),
       nivel: Object.assign({}, PADRAO.nivel, c.nivel || {}),
+      alertas: Object.assign({}, PADRAO.alertas, c.alertas || {}),
     };
   }
   function num(v, p) { const n = Number(v); return isFinite(n) && n > 0 ? n : p; }

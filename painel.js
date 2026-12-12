@@ -160,7 +160,7 @@
     E.view = tab.dataset.view;
     $$('.tab').forEach((t) => { t.setAttribute('aria-selected', String(t === tab)); t.tabIndex = t === tab ? 0 : -1; });
     $$('.view').forEach((s) => { s.hidden = s.id !== 'view-' + E.view; });
-    $('#filtros').hidden = ['acessos', 'escalas', 'ajustes'].indexOf(E.view) >= 0;
+    $('#filtros').hidden = ['acessos', 'escalas', 'ajustes', 'aovivo'].indexOf(E.view) >= 0;
     $('#fl-dias').hidden = E.view !== 'geral';
     if (location.hash.slice(1) !== E.view) history.replaceState(null, '', '#' + E.view);
     if (!inicial) render(true);
@@ -204,7 +204,7 @@
     let s = 0, tS = 0, tN = 0, eS = 0, eN = 0, e10 = 0, av = 0, avN = 0, ot = 0;
     rows.forEach((r) => {
       s += r.Senhas; tS += r.TempoSoma; tN += r.TempoN; eS += r.EsperaSoma; eN += r.EsperaN; e10 += r.Espera10;
-      if (!r.Fict) { av += r.Avaliadas || 0; ot += r.Otimo || 0; avN += r.TempoN; } // pesquisa: só senhas reais
+      av += r.Avaliadas || 0; ot += r.Otimo || 0; avN += r.TempoN; // pesquisa segue o filtro de fictícias, como o resto
     });
     return {senhas: s, tempo: tN ? tS / tN : 0, espera: eN ? eS / eN : 0, pct: eN ? 100 * e10 / eN : 0, n: eN, dias: new Set(rows.map((r) => r.Data)).size,
       aval: avN ? 100 * av / avN : NaN, otimo: av ? 100 * ot / av : NaN, avaliadas: av};
@@ -355,8 +355,8 @@
     const acum = (rs) => {
       const o = {tot: 0, fic: 0, tS: 0, tN: 0, av: 0, avN: 0, ot: 0};
       rs.forEach((r) => {
-        o.tot += r.Atendimentos; if (r.Fict) o.fic += r.Atendimentos; else { o.av += r.Avaliadas || 0; o.ot += r.Otimo || 0; o.avN += r.Atendimentos; }
-        if (okFict(r.Fict)) { o.tS += r.TempoSoma; o.tN += r.Atendimentos; }
+        o.tot += r.Atendimentos; if (r.Fict) o.fic += r.Atendimentos;
+        if (okFict(r.Fict)) { o.tS += r.TempoSoma; o.tN += r.Atendimentos; o.av += r.Avaliadas || 0; o.ot += r.Otimo || 0; o.avN += r.Atendimentos; }
       });
       o.t = o.tN ? o.tS / o.tN : NaN; o.pa = o.avN ? 100 * o.av / o.avN : NaN; o.po = o.av ? 100 * o.ot / o.av : NaN;
       return o;
@@ -371,7 +371,7 @@
     $('#a-th').replaceChildren(...cols.map((c) => el('th', {class: c.n ? 'n' : '', 'aria-sort': E.ordem.k === c.k ? (E.ordem.d > 0 ? 'ascending' : 'descending') : 'none'},
       el('button', {onclick: () => { E.ordem = {k: c.k, d: E.ordem.k === c.k ? -E.ordem.d : (c.k === 'nome' || c.k === 'nivel' ? 1 : -1)}; atendentes(); }},
         c.l, E.ordem.k === c.k ? (E.ordem.d > 0 ? ' ↑' : ' ↓') : ''))));
-    $('#a-sub').textContent = 'TMA segue o filtro de senhas fictícias (' + ({incluir: 'incluídas', excluir: 'excluídas', so: 'só elas'})[E.fict] + '). Pesquisa: só senhas reais, avaliadas no próprio dia. ' +
+    $('#a-sub').textContent = 'TMA e pesquisas seguem o filtro de senhas fictícias (' + ({incluir: 'incluídas', excluir: 'excluídas', so: 'só elas'})[E.fict] + '). Pesquisa: avaliadas no próprio dia. ' +
       'Nível A a E pelos últimos ' + E.cfg.nivel.dias + ' dias, sem fictícias.';
     const q = E.busca.trim().toLowerCase();
     const val = (r, k) => (typeof r[k] === 'number' && !isFinite(r[k]) ? -1 : k === 'nivel' ? (r.nivel || 'Z') : r[k]);
