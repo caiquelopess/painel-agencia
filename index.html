@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#4b6bdc">
+<title>Painel da agência</title>
+<style>
+:root{
+  --bg:#f4f6fa;--panel:#fff;--panel2:#f8f9fc;--fg:#161b27;--mut:#5b6579;--line:#e3e7ee;--grid:#e8ebf1;
+  --c1:#4663d6;--c1s:#e8edff;--c2:#ef8a1f;--ok:#1f9d63;--bad:#d04545;--warn:#c98a0b;
+  --sh:0 1px 2px rgba(20,28,45,.05),0 6px 20px rgba(20,28,45,.06);--r:14px;--ease:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0e1117;--panel:#171b24;--panel2:#1c2130;--fg:#e9ecf3;--mut:#98a2b8;--line:#272d3b;--grid:#262c3a;
+  --c1:#7e97f5;--c1s:#222a45;--c2:#f4a24d;--ok:#46c389;--bad:#ef7676;--warn:#e0a93a;
+  --sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding-bottom:env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--c1);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+.mut{color:var(--mut)}.sm{font-size:13px}.num{font-variant-numeric:tabular-nums}
+
+/* ---------- login ---------- */
+#v-login{min-height:100dvh;display:grid;place-items:center;padding:24px;
+  background:radial-gradient(900px 500px at 15% -10%,var(--c1s),transparent 60%),radial-gradient(700px 400px at 100% 110%,var(--c1s),transparent 55%)}
+.lg{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--sh)}
+.lg h1{font-size:22px;margin:0 0 4px}
+.lg form{display:grid;gap:14px;margin-top:18px}
+.fld{display:grid;gap:6px;font-size:13px;color:var(--mut)}
+.in{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);transition:border-color .15s,box-shadow .15s}
+.in:focus{outline:none;border-color:var(--c1);box-shadow:0 0 0 3px var(--c1s)}
+.pw{position:relative}.pw .in{padding-right:44px}
+.pw button{position:absolute;right:4px;top:4px;bottom:4px;width:36px;border:0;background:none;color:var(--mut);cursor:pointer;border-radius:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;
+  transition:transform .12s var(--ease),background .15s,border-color .15s}
+.btn:hover{border-color:var(--c1)}.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--c1);border-color:var(--c1);color:#fff;font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.bad{color:var(--bad)}
+.btn[disabled]{opacity:.6;cursor:progress}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:giro .7s linear infinite}
+@keyframes giro{to{transform:rotate(360deg)}}
+.err{color:var(--bad);font-size:13px;min-height:1.2em}
+.tremer{animation:tremer .35s}
+@keyframes tremer{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.cfg{margin-top:14px;padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:13px}
+.cfg ol{margin:6px 0 0 18px;padding:0}.cfg code{background:var(--bg);padding:1px 5px;border-radius:4px}
+
+/* ---------- app ---------- */
+header.bar{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.4);background:color-mix(in srgb,var(--bg) 82%,transparent);
+  border-bottom:1px solid var(--line)}
+.bar .in2{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:3px;background:linear-gradient(135deg,var(--c1),var(--c2))}
+nav.tabs{display:flex;gap:4px;margin-left:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:none;padding:8px 12px;border-radius:10px;color:var(--mut);cursor:pointer;white-space:nowrap;font-weight:500;transition:background .15s,color .15s}
+.tab:hover{background:var(--panel)}
+.tab[aria-selected=true]{background:var(--c1s);color:var(--c1);font-weight:600}
+.right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.chip.on .dot{background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulso 1.8s infinite}
+.chip.warn .dot{background:var(--warn)}.chip.off .dot{background:var(--bad)}
+@keyframes pulso{70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.user{display:flex;align-items:center;gap:8px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--c1s);color:var(--c1);display:grid;place-items:center;font-weight:700;font-size:13px}
+
+.filtros{position:sticky;top:57px;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px)}
+.filtros .in2{max-width:1180px;margin:0 auto;padding:8px 16px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg button{white-space:nowrap;flex:none;border:0;background:none;padding:5px 11px;border-radius:7px;cursor:pointer;color:var(--mut);font-size:13px;transition:background .15s,color .15s}
+.seg button[aria-pressed=true]{background:var(--c1);color:#fff;font-weight:600}
+.fl{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:8px}
+
+main{max-width:1180px;margin:0 auto;padding:16px 16px 96px}
+.view{display:grid;gap:14px;animation:entra .35s var(--ease)}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}}
+.lead{margin:0;font-size:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.kpi{position:relative;overflow:hidden;transition:transform .2s var(--ease),border-color .2s}
+.kpi:hover{transform:translateY(-2px);border-color:var(--c1)}
+.kpi .v{font-size:32px;font-weight:650;letter-spacing:-.02em;line-height:1.15;margin-top:2px}
+.kpi .l{font-size:13px;color:var(--mut)}
+.kpi .d{display:inline-flex;gap:4px;align-items:center;font-size:12.5px;margin-top:2px;font-weight:600}
+.d.bom{color:var(--ok)}.d.ruim{color:var(--bad)}.d.neu{color:var(--mut)}
+.kpi svg.sp{position:absolute;right:12px;top:14px;width:42%;height:40px;opacity:.9;pointer-events:none}
+.kpi .v,.kpi .l,.kpi .d{position:relative;z-index:1}
+h2{font-size:16px;margin:0}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.chart{position:relative;min-height:240px}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart svg text{font-size:12px;fill:var(--mut)}
+.vazio{display:grid;place-items:center;min-height:200px;color:var(--mut);text-align:center;padding:12px}
+#tip{position:fixed;z-index:100;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh);border-radius:10px;
+  padding:7px 10px;font-size:12.5px;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;max-width:260px}
+#tip.on{opacity:1;transform:none}
+.lg-i{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);margin-right:12px}
+.lg-i i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+.sk{position:relative;overflow:hidden;background:var(--panel2);border-radius:8px;color:transparent!important}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--fg) 8%,transparent),transparent);transform:translateX(-100%);animation:brilho 1.3s infinite}
+@keyframes brilho{to{transform:translateX(100%)}}
+
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
+th button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
+th.n,td.n{text-align:right}
+tbody tr{transition:background .12s}tbody tr:hover{background:var(--panel2)}
+.twrap{overflow-x:auto}
+.ib{height:8px;border-radius:99px;background:var(--grid);min-width:90px;position:relative}
+.ib b{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--c1);transition:width .5s var(--ease)}
+.sw{position:relative;width:38px;height:22px;border-radius:99px;border:0;background:var(--grid);cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s var(--ease);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw[aria-checked=true]{background:var(--ok)}.sw[aria-checked=true]::after{transform:translateX(16px)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--c1s);color:var(--c1);font-weight:600}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--fg);padding:20px;max-width:min(420px,92vw);box-shadow:var(--sh)}
+dialog::backdrop{background:rgba(8,10,16,.5);backdrop-filter:blur(3px)}
+dialog[open]{animation:entra .22s var(--ease)}
+dialog form{display:grid;gap:12px}.dl-b{display:flex;gap:8px;justify-content:flex-end}
+#toasts{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px;z-index:90}
+.toast{background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:13.5px;box-shadow:var(--sh);animation:entra .25s var(--ease);max-width:min(360px,90vw)}
+.toast.bad{background:var(--bad);color:#fff}
+
+@media (max-width:720px){
+  header.bar{backdrop-filter:none;background:var(--bg)}  /* backdrop-filter prenderia a barra de abas fixa dentro do cabeçalho */
+  .filtros{position:static;backdrop-filter:none;background:none}
+  .brand span{display:none}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);justify-content:space-around;z-index:40}
+  .tab{flex:1;text-align:center;padding:10px 4px;font-size:13px}
+  .user .nm{display:none}
+  .right{gap:6px}.chip{padding:4px 8px}
+  .kpi .v{font-size:28px}
+  #toasts{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media print{header.bar,.filtros,nav.tabs{display:none}}
+</style>
+</head>
+<body>
+
+<section id="v-login" hidden>
+  <div class="lg" id="lg-card">
+    <h1>Painel da agência</h1>
+    <p class="mut sm" style="margin:0">Salvador Shopping · acesso restrito</p>
+    <form id="f-login" autocomplete="on" novalidate>
+      <label class="fld">Usuário<input class="in" id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label class="fld">Senha
+        <span class="pw"><input class="in" id="l-pass" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" id="l-ver" aria-label="Mostrar senha" title="Mostrar senha">👁</button></span>
+      </label>
+      <button class="btn pri" id="l-ok" type="submit">Entrar</button>
+      <div class="err" id="l-err" role="alert"></div>
+    </form>
+    <div class="cfg" id="cfg-api" hidden>
+      <b>Falta ligar o painel ao servidor.</b> Em <code>docs/config.js</code> preencha <code>API_URL</code> com o endereço do aplicativo da web do Apps Script (termina em <code>/exec</code>):
+      <ol><li>No projeto do Apps Script: <b>Implantar &gt; Nova implantação &gt; Aplicativo da Web</b>.</li>
+      <li><b>Executar como: Eu</b> · <b>Quem pode acessar: Qualquer pessoa</b>.</li>
+      <li>Copie o URL e cole em <code>API_URL</code>.</li></ol>
+    </div>
+  </div>
+</section>
+
+<div id="v-app" hidden>
+  <header class="bar"><div class="in2">
+    <div class="brand"><i></i><span>Painel da agência</span></div>
+    <nav class="tabs" role="tablist" aria-label="Seções">
+      <button class="tab" role="tab" data-view="geral">Visão geral</button>
+      <button class="tab" role="tab" data-view="hoje">Hoje</button>
+      <button class="tab" role="tab" data-view="horarios">Horários</button>
+      <button class="tab" role="tab" data-view="atendentes" data-papel="gestao">Atendentes</button>
+      <button class="tab" role="tab" data-view="acessos" data-papel="admin">Acessos</button>
+    </nav>
+    <div class="right">
+      <span class="chip" id="chip" role="status" aria-live="polite"><i class="dot"></i><span id="chip-t">Conectando…</span></span>
+      <button class="btn" id="b-atual" title="Atualizar agora (R)" aria-label="Atualizar agora">↻</button>
+      <div class="user"><span class="av" id="u-av">?</span><span class="nm sm" id="u-nm"></span><button class="btn sm" id="b-sair">Sair</button></div>
+    </div>
+  </div></header>
+
+  <div class="filtros" id="filtros"><div class="in2">
+    <div class="fl">Período
+      <div class="seg" data-f="periodo" role="group" aria-label="Período">
+        <button data-v="7">7 dias</button><button data-v="30">30 dias</button><button data-v="60">60 dias</button><button data-v="todos">Tudo</button>
+      </div></div>
+    <div class="fl" id="fl-dias">Dias
+      <div class="seg" data-f="dias" role="group" aria-label="Tipo de dia">
+        <button data-v="uteis">Seg a sex</button><button data-v="sabado">Sábados</button>
+      </div></div>
+    <div class="fl">Senhas fictícias
+      <div class="seg" data-f="fict" role="group" aria-label="Senhas fictícias">
+        <button data-v="incluir">Incluir</button><button data-v="excluir">Excluir</button><button data-v="so">Só elas</button>
+      </div></div>
+  </div></div>
+
+  <main id="main" aria-live="off">
+    <!-- VISÃO GERAL -->
+    <section class="view" id="view-geral" role="tabpanel" hidden>
+      <p class="lead" id="g-lead"></p>
+      <div class="grid4" id="kpis"></div>
+      <div class="card"><div class="hd"><div><h2>Evolução dia a dia</h2><div class="mut sm" id="t-sub"></div></div>
+        <div class="seg" data-f="metrica" role="group" aria-label="Métrica">
+          <button data-v="senhas">Senhas</button><button data-v="espera">Espera</button><button data-v="tempo">Atendimento</button><button data-v="pct">% &gt;10 min</button>
+        </div></div><div class="chart" id="c-trend"></div></div>
+      <div class="grid2">
+        <div class="card"><h2>Senhas por meia hora</h2><div class="mut sm">Média por dia. <span id="leg-picos"></span></div><div class="chart" id="c-mov"></div></div>
+        <div class="card"><h2>Espera média por meia hora (min)</h2><div class="mut sm">Da chegada da senha até a chamada.</div><div class="chart" id="c-esp"></div></div>
+      </div>
+    </section>
+
+    <!-- HOJE -->
+    <section class="view" id="view-hoje" role="tabpanel" hidden>
+      <p class="lead" id="h-lead"></p>
+      <div class="grid4" id="kpis-h"></div>
+      <div class="card"><div class="hd"><div><h2>Hoje, meia hora a meia hora</h2>
+        <div class="mut sm">Barras: hoje. Linha: média dos outros dias do mesmo tipo. A meia hora em curso ainda está incompleta.</div></div>
+        <div style="display:grid;gap:6px;justify-items:end">
+          <button class="btn pri sm" id="b-gestor" data-papel="gestao" title="Baixa agora o relatório parcial de hoje no gestor (G)">Buscar do gestor agora</button>
+          <div class="mut sm num" id="h-prox"></div></div></div><div class="chart" id="c-hoje"></div></div>
+    </section>
+
+    <!-- HORÁRIOS -->
+    <section class="view" id="view-horarios" role="tabpanel" hidden>
+      <div class="card"><div class="hd"><div><h2>Mapa de calor: dia da semana × horário</h2>
+        <div class="mut sm">Quanto mais forte a cor, maior o valor. Use para decidir quem sai e quando.</div></div>
+        <div class="seg" data-f="heat" role="group" aria-label="Métrica do mapa"><button data-v="senhas">Senhas</button><button data-v="espera">Espera (min)</button></div></div>
+        <div class="chart" id="c-heat"></div></div>
+    </section>
+
+    <!-- ATENDENTES -->
+    <section class="view" id="view-atendentes" role="tabpanel" hidden>
+      <div class="card"><div class="hd"><div><h2>Atendimentos por atendente</h2>
+        <div class="mut sm">Visão da gestão. Velocidade não é qualidade: use só para organizar escalas, sem divulgar ao grupo.</div></div>
+        <input class="in" id="a-busca" type="search" placeholder="Buscar atendente" aria-label="Buscar atendente" style="max-width:220px"></div>
+        <div class="twrap"><table><thead><tr id="a-th"></tr></thead><tbody id="a-tb"></tbody></table></div></div>
+    </section>
+
+    <!-- ACESSOS -->
+    <section class="view" id="view-acessos" role="tabpanel" hidden>
+      <div class="card"><h2>Novo acesso</h2><div class="mut sm" style="margin-bottom:10px">Papéis: <b>gestor</b> vê tudo; <b>visualizador</b> não vê dados por atendente.</div>
+        <form class="form" id="f-novo" autocomplete="off">
+          <label class="fld">Usuário<input class="in" id="n-user" required pattern="[a-z0-9._\-]{3,30}" autocapitalize="none"></label>
+          <label class="fld">Nome<input class="in" id="n-nome"></label>
+          <label class="fld">Papel<select class="in" id="n-papel"><option value="visualizador">Visualizador</option><option value="gestor">Gestor</option></select></label>
+          <label class="fld">Senha inicial<input class="in" id="n-senha" type="text" minlength="8" required autocomplete="new-password"></label>
+          <button type="button" class="btn" id="n-gerar">Gerar senha</button>
+          <button class="btn pri" type="submit">Criar acesso</button>
+        </form></div>
+      <div class="card"><h2>Acessos</h2><div class="twrap"><table><thead><tr><th>Usuário</th><th>Nome</th><th>Papel</th><th>Ativo</th><th class="n">Ações</th></tr></thead><tbody id="u-tb"></tbody></table></div></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlg-f"><h2 id="dlg-t"></h2><div id="dlg-c" class="sm"></div><div class="dl-b"><button class="btn" value="no">Cancelar</button><button class="btn pri" id="dlg-ok" value="ok">Confirmar</button></div></form></dialog>
+<div id="tip" role="tooltip"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="painel.js"></script>
+</body>
+</html>
