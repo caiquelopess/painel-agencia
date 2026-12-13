@@ -219,7 +219,7 @@ h2{font-weight:600}
 header.bar .in2{max-width:none}
 .tema{display:inline-flex;align-items:center;gap:8px}
 @media (min-width:1024px){
-  #v-app:not([hidden]){display:grid;grid-template-columns:224px 1fr;grid-template-rows:auto 1fr}
+  #v-app:not([hidden]){display:grid;grid-template-columns:224px minmax(0,1fr);grid-template-rows:auto 1fr}
   header.bar{grid-row:1/3;grid-column:1;position:sticky;top:0;height:100dvh;background:var(--side);color:var(--side-tx);border:0;backdrop-filter:none}
   header.bar .in2{height:100%;flex-direction:column;align-items:stretch;gap:18px;padding:20px 14px;flex-wrap:nowrap}
   .brand{font-size:18px;padding:0 8px}.brand i{display:none}
@@ -255,6 +255,27 @@ header.bar .in2{max-width:none}
   #toasts{bottom:calc(72px + env(safe-area-inset-bottom))}
 }
 @media (max-width:420px){.tab{font-size:10.5px}.tema span{display:none}}
+/* Multi-dispositivo: itens de grade/flex podem encolher; tabelas largas rolam dentro do próprio cartão */
+main,.view,.view>*,.card,.grid2>*,.grid4>*,#es-corpo>*,#aj-corpo>*,.ag-grid>*,.hd>*{min-width:0}
+.twrap{max-width:100%;-webkit-overflow-scrolling:touch}
+.card{overflow-wrap:anywhere}
+/* Tabelas largas: nome fixo à esquerda ao rolar */
+table.esc th:nth-child(2),table.esc td:nth-child(2){position:sticky;left:0;z-index:1;background:var(--panel)}
+#aj-corpo table.esc th:first-child,#aj-corpo table.esc td:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
+#aj-corpo table.esc th:nth-child(2),#aj-corpo table.esc td:nth-child(2){position:static}
+@media (max-width:600px){
+  /* Atendentes vira cartões no celular: nome em cima, números em duas colunas */
+  #view-atendentes table thead{display:none}
+  #a-tb tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  #a-tb td{border:0;padding:0;text-align:left;display:block;font-size:14px;background:none!important}
+  #a-tb tr.loja{background:var(--panel2);border-radius:10px;padding:12px}
+  #a-tb td .pill{display:inline-block}
+  #a-tb td:first-child{grid-column:1/-1;font-size:16px;font-weight:600}
+  #a-tb td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);font-weight:400;margin-bottom:2px}
+  #a-tb td .ib{min-width:0;width:100%}
+  #a-busca{max-width:none!important;width:100%}
+  .tin,select.tin{min-height:40px}.btn.sm{min-height:40px}input.tin.num{min-width:132px}
+}
 /* Filtros em modal */
 .fbtn{gap:8px;min-height:40px}.fcnt{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--c1);color:var(--on);font-size:12px;font-weight:700;display:inline-grid;place-items:center}
 .fresumo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}

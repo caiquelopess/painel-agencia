@@ -475,6 +475,8 @@
     };
     if (!lista.length) { $('#a-tb').replaceChildren(el('tr', {}, el('td', {colspan: 6, class: 'mut'}, 'Nenhum atendente neste recorte.'))); return; }
     $('#a-tb').replaceChildren(linhaAt(loja, true), ...lista.map((r) => linhaAt(r, false)));
+    const rot = ['', 'Atendimentos', 'TMA', 'Equipe', 'Nível', 'Pesquisas']; // rótulos do modo cartão (celular)
+    $$('#a-tb tr').forEach((tr) => Array.from(tr.children).forEach((td, i) => { td.dataset.l = rot[i] || ''; }));
   }
   $('#a-busca').addEventListener('input', (ev) => { E.busca = ev.target.value; atendentes(); });
 
