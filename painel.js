@@ -38,7 +38,9 @@
     let j;
     try { j = await r.json(); } catch (e) { throw new Error('Resposta inesperada do servidor.'); }
     if (!j.ok) {
-      const x = new Error(j.erro || 'Erro.'); x.codigo = j.codigo;
+      const antigo = /a[çc][ãa]o desconhecida/i.test(j.erro || '');
+      const x = new Error(antigo ? 'O servidor (Apps Script) está numa versão antiga e não conhece esta função. Atualize Coletor.gs, Api.gs e AoVivo.gs e crie uma Nova versão da implantação.' : (j.erro || 'Erro.'));
+      x.codigo = antigo ? 'versao' : j.codigo;
       if (j.codigo === 'sessao' && acao !== 'login') { sair(true); toast(j.erro, true); }
       throw x;
     }
@@ -367,7 +369,7 @@
       return Object.assign(o, {nome: p ? p.nome : nome, completo: nome, i: loja.t ? o.t / loja.t : NaN, nivel: r ? r.nivel : ''});
     });
     const cols = [{k: 'nome', l: 'Atendente'}, {k: 'tot', l: 'Atendimentos · total / fictícias', n: 1}, {k: 't', l: 'TMA (min)', n: 1},
-      {k: 'i', l: 'vs. equipe', n: 1}, {k: 'nivel', l: 'Nível', n: 1}, {k: 'pa', l: 'Pesquisas avaliadas', n: 1}];
+      {k: 'i', l: 'Comparado à equipe', n: 1}, {k: 'nivel', l: 'Nível', n: 1}, {k: 'pa', l: 'Pesquisas avaliadas', n: 1}];
     $('#a-th').replaceChildren(...cols.map((c) => el('th', {class: c.n ? 'n' : '', 'aria-sort': E.ordem.k === c.k ? (E.ordem.d > 0 ? 'ascending' : 'descending') : 'none'},
       el('button', {onclick: () => { E.ordem = {k: c.k, d: E.ordem.k === c.k ? -E.ordem.d : (c.k === 'nome' || c.k === 'nivel' ? 1 : -1)}; atendentes(); }},
         c.l, E.ordem.k === c.k ? (E.ordem.d > 0 ? ' ↑' : ' ↓') : ''))));
@@ -378,6 +380,14 @@
     lista = lista.filter((r) => !q || (r.nome + ' ' + r.completo).toLowerCase().indexOf(q) >= 0)
       .sort((a, b) => (val(a, E.ordem.k) < val(b, E.ordem.k) ? -1 : val(a, E.ordem.k) > val(b, E.ordem.k) ? 1 : 0) * E.ordem.d);
     const fmtT = (v) => (isFinite(v) ? f1.format(v) : '—');
+    // TMA da pessoa contra o TMA da loja no mesmo recorte: até 5% de diferença conta como "na média"
+    const compara = (r) => {
+      if (!isFinite(r.i)) return '—';
+      const dif = (r.i - 1) * 100, min = r.t - loja.t;
+      const txt = Math.abs(dif) < 5 ? 'na média' : f0.format(Math.abs(dif)) + '% ' + (dif > 0 ? 'mais lento' : 'mais rápido');
+      return el('span', {class: 'cmp ' + (Math.abs(dif) < 5 ? 'neu' : dif > 0 ? 'ruim' : 'bom'),
+        title: 'TMA ' + fmtT(r.t) + ' min contra ' + fmtT(loja.t) + ' min da loja (' + (min >= 0 ? '+' : '−') + f1.format(Math.abs(min)) + ' min por atendimento)'}, txt);
+    };
     const linhaAt = (r, lojaRow) => {
       const meta = E.cfg.metaTMA, ok = isFinite(r.t) && r.t <= meta;
       const barra = el('b'); barra.style.width = '0%'; barra.style.background = isFinite(r.pa) && r.pa >= (loja.pa || 0) ? 'var(--ok)' : 'var(--c2)';
@@ -386,7 +396,7 @@
         el('td', {title: r.completo || ''}, lojaRow ? el('b', {}, 'Loja') : r.nome),
         el('td', {class: 'n num'}, f0.format(r.tot), el('span', {class: 'mut'}, ' / ' + f0.format(r.fic))),
         el('td', {class: 'n num'}, el('span', {class: 'pill ' + (isFinite(r.t) ? (ok ? 'ok' : 'bad') : ''), title: 'Meta: ' + f1.format(meta) + ' min'}, fmtT(r.t))),
-        el('td', {class: 'n num'}, lojaRow ? '1,00×' : isFinite(r.i) ? f2.format(r.i) + '×' : '—'),
+        el('td', {class: 'n'}, lojaRow ? el('span', {class: 'mut sm'}, 'referência') : compara(r)),
         el('td', {class: 'n'}, lojaRow ? '' : r.nivel ? el('span', {class: 'nv nv-' + r.nivel}, r.nivel) : el('span', {class: 'mut sm', title: 'Menos de ' + E.cfg.nivel.minAtendimentos + ' atendimentos no período do ranking'}, 'sem nível')),
         el('td', {class: 'n'}, el('div', {style: 'display:flex;gap:8px;align-items:center;justify-content:flex-end', title: isFinite(r.po) ? fp(r.po) + ' das avaliadas: Ótimo · ' + f0.format(r.av) + ' avaliadas' : ''},
           el('span', {class: 'num sm', style: 'width:42px'}, fpc(r.pa)), el('div', {class: 'ib'}, barra))));
