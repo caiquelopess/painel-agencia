@@ -5,26 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#4b6bdc">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.tema=localStorage.getItem('painel.tema')||'escuro'}catch(e){}</script>
 <title>Painel da agência</title>
 <style>
+/* Sistema visual C3 · Linha do dia (design/tokens.css). Escuro é o padrão; claro pelo botão Tema. */
 :root{
-  --bg:#f4f6fa;--panel:#fff;--panel2:#f8f9fc;--fg:#161b27;--mut:#5b6579;--line:#e3e7ee;--grid:#e8ebf1;
-  --c1:#4663d6;--c1s:#e8edff;--c2:#ef8a1f;--c3:#0f9b8e;--ok:#1f9d63;--bad:#d04545;--warn:#c98a0b;
-  --sh:0 1px 2px rgba(20,28,45,.05),0 6px 20px rgba(20,28,45,.06);--r:14px;--ease:cubic-bezier(.2,.8,.2,1);
+  --bg:#0f1218;--panel:#171b23;--panel2:#1d222c;--fg:#eef1f6;--mut:#98a2b3;--line:#262c37;--grid:#20252f;
+  --c1:#6d8dff;--c1s:color-mix(in srgb,#6d8dff 16%,transparent);--c2:#e0915a;--c3:#3cc4b4;--ok:#4cc38a;--bad:#ff5a4e;--warn:#f0a53a;
+  --on:#0b0e14;--side:#0b0d12;--side-tx:#e9edf3;--side-mu:#a3adbd;
+  --sh:none;--r:10px;--ease:cubic-bezier(.2,.7,.2,1);color-scheme:dark;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0e1117;--panel:#171b24;--panel2:#1c2130;--fg:#e9ecf3;--mut:#98a2b8;--line:#272d3b;--grid:#262c3a;
-  --c1:#7e97f5;--c1s:#222a45;--c2:#f4a24d;--c3:#3cc4b4;--ok:#46c389;--bad:#ef7676;--warn:#e0a93a;
-  --sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);}}
+:root[data-tema=claro]{
+  --bg:#eef1f4;--panel:#fff;--panel2:#f5f7fa;--fg:#111827;--mut:#5d6675;--line:#d9dee5;--grid:#e6e9ee;
+  --c1:#2a54d6;--c1s:color-mix(in srgb,#2a54d6 12%,transparent);--c2:#b5582e;--c3:#0f8a7e;--ok:#17663d;--bad:#b3261e;--warn:#8a5300;
+  --on:#fff;--side:#1a1f29;color-scheme:light;
+}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding-bottom:env(safe-area-inset-bottom)}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--c1);outline-offset:2px;border-radius:6px}
 [hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mut{color:var(--mut)}.sm{font-size:13px}.num{font-variant-numeric:tabular-nums}
 
 /* ---------- login ---------- */
@@ -181,7 +188,6 @@ tr.real td{background:color-mix(in srgb,var(--c2) 10%,transparent)}
 g.ln.real .tb{opacity:.45!important}
 .chart rect.arr{cursor:grab}.chart rect.arrastando{cursor:grabbing;filter:drop-shadow(0 3px 6px rgba(0,0,0,.3))}
 table.esc td{padding:6px 6px;vertical-align:middle;white-space:nowrap}
-@media (max-width:1360px){.tab{padding:8px 9px}.brand span{display:none}}
 .tin{padding:6px 8px;border-radius:8px;min-width:0;width:100%}
 input.tin.num{min-width:118px}select.tin{min-width:92px}
 tr.fer td{opacity:.6}
@@ -196,16 +202,88 @@ tr.fer td{opacity:.6}
 textarea.in{resize:vertical;font:inherit}
 dialog{max-width:min(480px,94vw)}
 
-@media (max-width:720px){
-  header.bar{backdrop-filter:none;background:var(--bg)}  /* backdrop-filter prenderia a barra de abas fixa dentro do cabeçalho */
+/* ---------- C3: menu lateral, Agora, linha do dia ---------- */
+#v-login{background:var(--bg)}
+.lg{border-radius:14px;box-shadow:none}
+.lg h1{font-weight:600}
+.btn{border-radius:8px;min-height:40px}
+.btn.pri{color:var(--on)}.btn.pri .spin{color:var(--on)}
+.seg button[aria-pressed=true]{color:var(--on)}
+.card{box-shadow:none}
+.kpi:hover{transform:none}
+.kpi .v{font-weight:600}
+.lead{font-size:16px;line-height:1.5}
+h2{font-weight:600}
+.tab .ic{width:18px;height:18px;flex:none}
+#v-app{min-height:100dvh}
+header.bar .in2{max-width:none}
+.tema{display:inline-flex;align-items:center;gap:8px}
+@media (min-width:1024px){
+  #v-app:not([hidden]){display:grid;grid-template-columns:224px 1fr;grid-template-rows:auto 1fr}
+  header.bar{grid-row:1/3;grid-column:1;position:sticky;top:0;height:100dvh;background:var(--side);color:var(--side-tx);border:0;backdrop-filter:none}
+  header.bar .in2{height:100%;flex-direction:column;align-items:stretch;gap:18px;padding:20px 14px;flex-wrap:nowrap}
+  .brand{font-size:18px;padding:0 8px}.brand i{display:none}
+  .brand small{display:block;font-weight:400;font-size:12.5px;color:var(--side-mu)}
+  nav.tabs{flex-direction:column;margin:0;flex:none;overflow:visible}
+  .tab{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:8px;color:var(--side-mu);text-align:left}
+  .tab:hover{background:#ffffff0d;color:var(--side-tx)}
+  .tab[aria-selected=true]{background:#ffffff17;color:var(--side-tx)}
+  .tab .cnt{margin-left:auto}
+  .right{margin:auto 0 0;flex-direction:column;align-items:stretch;gap:10px;border-top:1px solid #ffffff1a;padding-top:14px}
+  .right .chip{background:none;border-color:#ffffff24;color:var(--side-mu);justify-content:center}
+  .right .btn{background:none;border-color:#ffffff24;color:var(--side-tx)}.right .btn:hover{border-color:var(--side-mu)}
+  .user{flex-wrap:wrap}.user .nm{color:var(--side-mu);flex:1}.av{background:#ffffff17;color:var(--side-tx)}
+  .acoes-lat{display:flex;gap:8px}.acoes-lat .btn{flex:1}
+  .filtros{grid-column:2;top:0}
+  main{grid-column:2;max-width:1600px;width:100%;margin:0;padding:20px 24px 48px}
+  .filtros .in2{max-width:1600px;margin:0;padding:12px 24px 4px}
+}
+@media (max-width:1023px){
+  header.bar{backdrop-filter:none;background:var(--side);color:var(--side-tx);border:0}
+  .brand small{display:none}.brand i{display:none}
+  .right .chip{background:none;border-color:#ffffff24;color:var(--side-mu)}
+  .right .btn{background:none;border-color:#ffffff24;color:var(--side-tx)}
+  .av{background:#ffffff17;color:var(--side-tx)}.user .nm{display:none}
   .filtros{position:static;backdrop-filter:none;background:none}
-  .brand span{display:none}
-  nav.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);justify-content:space-around;z-index:40}
-  .tab{flex:1;text-align:center;padding:10px 4px;font-size:13px}
-  .user .nm{display:none}
-  .right{gap:6px}.chip{padding:4px 8px}
-  .kpi .v{font-size:28px}
-  #toasts{bottom:calc(76px + env(safe-area-inset-bottom))}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:4px 4px env(safe-area-inset-bottom);background:var(--side);border-top:1px solid #ffffff1a;justify-content:space-around;z-index:40;gap:0}
+  .tab{flex:1;display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:56px;font-size:11px;color:var(--side-mu);border-radius:8px;position:relative}
+  .tab[aria-selected=true]{background:none;color:var(--side-tx);font-weight:600}
+  .tab .ic{width:20px;height:20px}
+  .tab .cnt{position:absolute;top:2px;right:calc(50% - 22px);margin:0}
+  main{padding:14px 14px 96px}
+  .kpi .v{font-size:26px}
+  #toasts{bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+@media (max-width:420px){.tab{font-size:10.5px}.tema span{display:none}}
+/* Agora */
+.ag-alarme{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;background:color-mix(in srgb,var(--bad) 14%,var(--panel));border:1px solid var(--bad);border-radius:var(--r);padding:12px 20px}
+.ag-alarme .ic{font-size:22px;color:var(--bad)}.ag-alarme b{color:var(--bad)}
+.ag-alarme .cd{font-size:32px;font-weight:700;color:var(--bad);line-height:1;text-align:right}.ag-alarme .cd small{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.ag-alarme.passou{animation:alarme 1.2s ease-in-out infinite}
+.ag-topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.ag-topo h2{margin-right:auto}
+.ag-fila{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+.ag-big{font-size:52px;font-weight:700;line-height:1}.ag-big small{display:block;font-size:14px;color:var(--mut);font-weight:500;margin-top:4px}
+.fchips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.fchip{display:inline-flex;gap:8px;align-items:center;border-radius:999px;padding:6px 12px;font-size:14px;border:1px solid var(--line);min-height:40px}
+.fchip .q{color:var(--mut);font-size:13px}
+.fchip.quase,.fchip.crit{background:var(--bad);border-color:var(--bad);color:var(--on);font-weight:600}.fchip.quase .q,.fchip.crit .q{color:inherit;opacity:.85}
+.fchip.alerta{border-color:var(--warn);color:var(--warn);font-weight:600}.fchip.alerta .q{color:inherit}
+.ag-ok{display:flex;gap:10px;align-items:center;color:var(--ok);font-weight:600}
+.ag-sub{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:13px;color:var(--mut)}
+.mesa{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.mesa:last-child{border:0}
+.mesa .t{font-weight:600;text-align:right}.mesa .s{color:var(--mut);font-size:13px}.mesa.alerta .t{color:var(--warn)}
+.mesa .b{grid-column:1/-1;height:4px;background:var(--line);border-radius:2px;overflow:hidden}.mesa .b i{display:block;height:100%;background:var(--c1);transition:width .9s linear}.mesa.alerta .b i{background:var(--warn)}
+.ld{position:relative}.ld svg{display:block;width:100%}.ld svg text{font-size:11.5px;fill:var(--mut)}
+.ld .dica{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12.5px;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:2}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mut);margin-top:8px}.legenda i{display:inline-block;width:14px;height:8px;border-radius:4px;margin-right:6px;vertical-align:middle}
+.ag-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:1279px){.ag-grid{grid-template-columns:1fr}}
+@media (max-width:600px){
+  .ag-alarme{grid-template-columns:auto 1fr;padding:12px 14px}.ag-alarme .cd{grid-column:1/-1;text-align:left;font-size:26px}.ag-alarme .cd small{display:inline;margin-left:6px}
+  .ag-fila{grid-template-columns:1fr;gap:12px}.ag-big{font-size:42px}.fchip{min-height:44px}
+  .grid4{grid-template-columns:1fr 1fr;gap:10px}.grid4>.kpi:last-child:nth-child(odd){grid-column:1/-1}
+  .kpi{padding:12px}.kpi .v{font-size:24px}.kpi svg.sp{display:none}
+  .ag-topo .btn{min-height:36px;padding:6px 10px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media print{
@@ -241,20 +319,20 @@ dialog{max-width:min(480px,94vw)}
 
 <div id="v-app" hidden>
   <header class="bar"><div class="in2">
-    <div class="brand"><i></i><span>Painel da agência</span></div>
+    <div class="brand"><i></i><span>Linha do dia<small>Painel da agência</small></span></div>
     <nav class="tabs" role="tablist" aria-label="Seções">
-      <button class="tab" role="tab" data-view="geral">Visão geral</button>
-      <button class="tab" role="tab" data-view="hoje">Hoje</button>
-      <button class="tab" role="tab" data-view="aovivo" data-papel="gestao">Ao vivo</button>
-      <button class="tab" role="tab" data-view="horarios">Horários</button>
-      <button class="tab" role="tab" data-view="atendentes" data-papel="gestao">Atendentes</button>
-      <button class="tab" role="tab" data-view="escalas">Escalas</button>
-      <button class="tab" role="tab" data-view="ajustes" data-papel="gestao">Ajustes</button>
-      <button class="tab" role="tab" data-view="acessos" data-papel="admin">Acessos</button>
+      <button class="tab" role="tab" data-view="hoje"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg><span>Agora</span></button>
+      <button class="tab" role="tab" data-view="geral"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg><span>Histórico</span></button>
+      <button class="tab" role="tab" data-view="horarios"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 5v14"/></svg><span>Horários</span></button>
+      <button class="tab" role="tab" data-view="atendentes" data-papel="gestao"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 0a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5m2-5c3 0 6 2 6 5"/></svg><span>Atendentes</span></button>
+      <button class="tab" role="tab" data-view="escalas"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10M17 16v4m-2-2h4"/></svg><span>Escalas</span></button>
+      <button class="tab" role="tab" data-view="ajustes" data-papel="gestao"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h4m4 0h8M14 5v4m-6 6v4"/></svg><span>Ajustes</span></button>
+      <button class="tab" role="tab" data-view="acessos" data-papel="admin"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2"/></svg><span>Acessos</span></button>
     </nav>
     <div class="right">
       <span class="chip" id="chip" role="status" aria-live="polite"><i class="dot"></i><span id="chip-t">Conectando…</span></span>
-      <button class="btn" id="b-atual" title="Atualizar agora (R)" aria-label="Atualizar agora">↻</button>
+      <div class="acoes-lat"><button class="btn tema" id="b-tema" aria-pressed="false" title="Trocar entre tema escuro e claro"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Tema</span></button>
+      <button class="btn" id="b-atual" title="Atualizar agora (R)" aria-label="Atualizar agora">↻</button></div>
       <div class="user"><span class="av" id="u-av">?</span><span class="nm sm" id="u-nm"></span><button class="btn sm" id="b-sair">Sair</button></div>
     </div>
   </div></header>
@@ -289,26 +367,29 @@ dialog{max-width:min(480px,94vw)}
       </div>
     </section>
 
-    <!-- HOJE -->
+    <!-- AGORA (Hoje + Ao vivo) -->
     <section class="view" id="view-hoje" role="tabpanel" hidden>
+      <div id="ag-alarme" data-papel="gestao"></div>
+      <div class="card" id="ag-vivo" data-papel="gestao">
+        <div class="ag-topo"><h2>Fila agora</h2><span class="mut sm num" id="av-estado"></span>
+          <button class="btn sm" id="av-som" aria-pressed="true">Som ligado</button>
+          <button class="btn sm" id="av-notif">Ativar notificações</button>
+          <button class="btn sm" id="av-ler" title="Lê o monitor do gestor agora">Ler monitor</button></div>
+        <div id="av-corpo"></div>
+      </div>
       <p class="lead" id="h-lead"></p>
       <div class="grid4" id="kpis-h"></div>
-      <div class="card"><div class="hd"><div><h2>Hoje, meia hora a meia hora</h2>
-        <div class="mut sm">Barras: hoje. Linha: média dos outros dias do mesmo tipo. A meia hora em curso ainda está incompleta.</div></div>
-        <div style="display:grid;gap:6px;justify-items:end">
-          <button class="btn pri sm" id="b-gestor" data-papel="gestao" title="Baixa agora o relatório parcial de hoje no gestor (G)">Buscar do gestor agora</button>
-          <div class="mut sm num" id="h-prox"></div></div></div><div class="chart" id="c-hoje"></div></div>
-    </section>
-
-    <!-- AO VIVO -->
-    <section class="view" id="view-aovivo" role="tabpanel" hidden>
-      <div class="card av-topo"><div class="hd"><div><h2>Ao vivo</h2>
-        <div class="mut sm" id="av-estado"></div></div>
-        <div class="acts"><button class="btn sm" id="av-som" aria-pressed="true">Som ligado</button>
-          <button class="btn sm" id="av-notif">Ativar notificações</button>
-          <button class="btn pri sm" id="av-ler">Ler agora</button></div></div>
-        <div class="mut sm">Os alertas só chegam com o painel aberto em alguma aba ou janela (pode ficar em segundo plano). Limites em Ajustes.</div></div>
-      <div id="av-corpo"></div>
+      <div class="ag-grid">
+        <div class="card"><div class="hd"><div><h2>O dia em uma linha</h2>
+          <div class="mut sm">Barras: senhas por meia hora. Tracejado: dia típico. Abaixo, turnos e almoços da escala e quem está atendendo agora.</div></div>
+          <div style="display:grid;gap:6px;justify-items:end">
+            <button class="btn pri sm" id="b-gestor" data-papel="gestao" title="Baixa agora o relatório parcial de hoje no gestor (G)">Buscar do gestor agora</button>
+            <div class="mut sm num" id="h-prox"></div></div></div>
+          <div class="chart ld" id="c-hoje"></div>
+          <div class="legenda" id="ag-leg" aria-hidden="true"></div>
+          <button class="btn sm" id="ag-vertab" aria-expanded="false" style="margin-top:10px">Ver como tabela</button><div class="twrap" id="ag-tab" hidden></div></div>
+        <div class="card" id="ag-mesas-c" data-papel="gestao"><h2>Mesas agora</h2><div class="mut sm">Quem está atendendo e há quanto tempo.</div><div id="ag-mesas"></div></div>
+      </div>
     </section>
 
     <!-- HORÁRIOS -->
@@ -376,5 +457,6 @@ dialog{max-width:min(480px,94vw)}
 <script src="escalas.js"></script>
 <script src="ajustes.js"></script>
 <script src="aovivo.js"></script>
+<script src="agora.js"></script>
 </body>
 </html>

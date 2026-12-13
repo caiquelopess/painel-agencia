@@ -46,7 +46,7 @@
     if (!rasc || !sujo) rasc = JSON.parse(JSON.stringify(E.equipe));
     box.replaceChildren(
       el('div', {class: 'grid2'},
-        el('div', {class: 'card'}, el('h2', {}, 'Metas'), el('p', {class: 'mut sm'}, 'Valem para os indicadores, gráficos e a tabela de atendentes. Abaixo da meta fica verde; acima, vermelho.'),
+        el('div', {class: 'card'}, el('h2', {}, 'Metas'), el('p', {class: 'mut sm'}, 'Valem para os indicadores, gráficos e a tabela de atendentes. Dentro da meta aparece em verde; acima dela, em vermelho (no gráfico de TME, em laranja).'),
           el('div', {class: 'form'}, campo('TMA · tempo médio de atendimento (min)', i.tma), campo('TME · tempo médio de espera (min)', i.tme))),
         el('div', {class: 'card'}, el('h2', {}, 'Alertas ao vivo'), el('p', {class: 'mut sm'}, 'Notificações do navegador para a gestão, na aba Ao vivo. A espera crítica é o limite que nenhuma senha deve alcançar.'),
           el('div', {class: 'form'}, campo('Senha em atendimento há (min)', i.alAt), campo('Senha esperando há (min)', i.alEs), campo('Espera crítica (min)', i.alCr))),

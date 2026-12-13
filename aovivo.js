@@ -32,7 +32,7 @@
     ST.lendo = true; if (manual) desenhar();
     try {
       const r = await P.api('ao_vivo');
-      ST.dados = r; ST.lidoEm = r.em ? Math.min(Date.now(), new Date(r.em).getTime()) : Date.now(); ST.erro = '';
+      ultLinha = 0; ST.dados = r; ST.lidoEm = r.em ? Math.min(Date.now(), new Date(r.em).getTime()) : Date.now(); ST.erro = '';
       avaliarAlertas();
     } catch (e) {
       if (e.codigo === 'sessao') return;
@@ -51,7 +51,7 @@
     if ('Notification' in window && Notification.permission === 'granted') {
       try {
         const n = new Notification(titulo, {body: corpo, tag: chave, renotify: true, requireInteraction: !!critico, silent: !ST.som});
-        n.onclick = () => { window.focus(); P.$('.tab[data-view=aovivo]') && location.replace('#aovivo'); n.close(); };
+        n.onclick = () => { window.focus(); location.replace('#hoje'); n.close(); };
       } catch (e) { /* alguns celulares só notificam por service worker; o aviso na tela continua */ }
     }
   }
@@ -94,7 +94,7 @@
     return {fila: d.esperando.length, crit: crit, alerta: alerta};
   }
   function selo() {
-    const t = $('.tab[data-view=aovivo]'); if (!t) return;
+    const t = $('.tab[data-view=hoje]'); if (!t) return;
     const c = contagem(), n = c.crit + c.alerta;
     let b = t.querySelector('.cnt');
     if (!n) { if (b) b.remove(); return; }
@@ -104,59 +104,60 @@
     document.title = (c.crit ? '⚠ ' : '(' + n + ') ') + 'Painel da agência';
   }
 
-  function kpi(rotulo, valor, sub, nivel) {
-    return el('div', {class: 'card kpi av-k ' + (nivel || '')}, el('div', {class: 'l'}, rotulo), el('div', {class: 'v num'}, valor), el('div', {class: 'mt'}, sub || ''));
-  }
-  function barra(m, max) {
-    const p = Math.max(0, Math.min(100, (m || 0) / max * 100));
-    return el('span', {class: 'av-bar', 'aria-hidden': 'true'}, el('i', {style: 'width:' + p.toFixed(1) + '%'}));
-  }
-
+  let ultLinha = 0;
   function desenhar() {
     selo();
-    if (E.view !== 'aovivo') return;
+    if (E.view !== 'hoje' || !gestao()) return;
     const box = $('#av-corpo'); if (!box) return;
-    if (ehOcupado()) return;
     const d = ST.dados, a = lim();
     const topo = $('#av-estado');
     if (topo) topo.textContent = ST.lendo ? 'Lendo o gestor…' : ST.erro ? 'Falhou: ' + ST.erro
-      : ST.lidoEm ? 'Lido do gestor às ' + new Date(ST.lidoEm).toLocaleTimeString('pt-BR', {timeZone: 'America/Bahia'}) + ' · próxima em ' + Math.max(0, Math.round((ST.proxima - Date.now()) / 1000)) + ' s' : '';
+      : ST.lidoEm ? 'Monitor lido às ' + new Date(ST.lidoEm).toLocaleTimeString('pt-BR', {timeZone: 'America/Bahia'}) + ' · próxima em ' + Math.max(0, Math.round((ST.proxima - Date.now()) / 1000)) + ' s' : '';
     botaoNotif();
-    if (!d) { if (!box.firstChild) box.replaceChildren(el('div', {class: 'card vazio'}, el('span', {class: 'spin'}), ' Lendo o monitor do gestor…')); return; }
-    if (!d.configurado) {
-      box.replaceChildren(el('div', {class: 'card'}, el('h2', {}, 'Monitor de agência ainda não reconhecido'),
-        el('p', {}, 'O servidor abriu o Monitor de agência do gestor, mas ainda não reconheceu a lista de senhas (fila e atendimentos).'),
-        el('ol', {}, el('li', {}, 'No Apps Script, rode testarMonitor com a loja aberta.'),
-          el('li', {}, 'Copie o log e mande para ajustarmos a leitura. O log mostra as consultas que a página do monitor faz.'))));
+    const alarme = $('#ag-alarme'), mesas = $('#ag-mesas');
+    if (!d) {
+      if (!box.firstChild) box.replaceChildren(el('div', {class: 'vazio'}, el('span', {class: 'spin'}), ' Lendo o monitor do gestor…'));
       return;
     }
-    const esp = d.esperando.map((s) => Object.assign({}, s, {m: agoraMin(s)})), atd = d.atendendo.map((s) => Object.assign({}, s, {m: agoraMin(s)}));
-    const maxE = esp.reduce((x, s) => Math.max(x, s.m || 0), 0), maxA = atd.reduce((x, s) => Math.max(x, s.m || 0), 0);
-    const nE = nivelEspera(esp.length ? maxE : null);
-    const lead = !esp.length ? 'Ninguém esperando agora.'
-      : nE === 'crit' ? 'Tem senha acima de ' + a.critico + ' min de espera. Chame já.'
-      : nE === 'quase' ? 'Uma senha está a menos de 5 min do limite de ' + a.critico + ' min.'
-      : esp.length + (esp.length === 1 ? ' senha esperando' : ' senhas esperando') + '; a mais antiga há ' + fmt(maxE) + ' min.';
-    const linhaE = (s) => el('tr', {class: 'nv-' + nivelEspera(s.m)}, el('td', {class: 'num b'}, s.senha || '—'), el('td', {}, s.servico || ''),
-      el('td', {class: 'num'}, s.chegada || ''), el('td', {class: 'num'}, el('span', {class: 'av-t'}, fmt(s.m)), barra(s.m, a.critico)));
-    const linhaA = (s) => el('tr', {class: 'nv-' + nivelAtend(s.m)}, el('td', {}, s.agente || '—'), el('td', {class: 'num'}, s.guiche || ''),
-      el('td', {class: 'num b'}, s.senha || ''), el('td', {class: 'num'}, el('span', {class: 'av-t'}, fmt(s.m)), barra(s.m, a.atendimento * 1.5)));
-    box.replaceChildren(
-      el('p', {class: 'lead av-lead ' + nE}, lead),
-      el('div', {class: 'grid4'},
-        kpi('Esperando agora', esp.length, '', esp.length ? '' : 'ok'),
-        kpi('Maior espera', esp.length ? fmt(maxE) : '—', 'Alerta ' + a.espera + ' · limite ' + a.critico + ' min', nE),
-        kpi('Em atendimento', atd.length, ''),
-        kpi('Atendimento mais longo', atd.length ? fmt(maxA) : '—', 'Alerta ' + a.atendimento + ' min', nivelAtend(atd.length ? maxA : null))),
-      el('div', {class: 'grid2'},
-        el('div', {class: 'card'}, el('h2', {}, 'Fila'), el('div', {class: 'mut sm'}, 'Da mais antiga para a mais nova. A barra enche até o limite de ' + a.critico + ' min.'),
-          esp.length ? el('div', {class: 'twrap'}, el('table', {class: 'av-tab'}, el('thead', {}, el('tr', {}, ...['Senha', 'Serviço', 'Chegou', 'Esperando'].map((t) => el('th', {}, t)))), el('tbody', {}, ...esp.map(linhaE))))
-            : el('p', {class: 'vazio-es'}, 'Fila vazia.')),
-        el('div', {class: 'card'}, el('h2', {}, 'Em atendimento'), el('div', {class: 'mut sm'}, 'Alerta quando uma senha passa de ' + a.atendimento + ' min com o mesmo atendente.'),
-          atd.length ? el('div', {class: 'twrap'}, el('table', {class: 'av-tab'}, el('thead', {}, el('tr', {}, ...['Atendente', 'Guichê', 'Senha', 'Tempo'].map((t) => el('th', {}, t)))), el('tbody', {}, ...atd.map(linhaA))))
-            : el('p', {class: 'vazio-es'}, 'Ninguém em atendimento.'))));
+    if (!d.configurado) {
+      alarme.replaceChildren(); mesas.replaceChildren(el('p', {class: 'mut sm'}, 'Aparece quando o monitor for reconhecido.'));
+      box.replaceChildren(el('h3', {style: 'margin:0 0 6px;font-size:15px'}, 'Ainda não reconheci o Monitor de agência'),
+        el('p', {class: 'mut', style: 'margin:0'}, 'O servidor abre o monitor do gestor, mas ainda não achou a lista de senhas. No Apps Script, rode testarMonitor com a loja aberta e mande o log.'));
+      return;
+    }
+    const esp = d.esperando.map((s) => Object.assign({}, s, {m: agoraMin(s)})).sort((x, y) => (y.m || 0) - (x.m || 0));
+    const atd = d.atendendo.map((s) => Object.assign({}, s, {m: agoraMin(s)})).sort((x, y) => (y.m || 0) - (x.m || 0));
+    const v = esp[0], nv = v ? nivelEspera(v.m) : '';
+    // faixa de alarme: só com senha perto do Tmax ou acima dele
+    if (v && (nv === 'quase' || nv === 'crit')) {
+      const falta = a.critico - v.m, passou = falta <= 0;
+      alarme.replaceChildren(el('div', {class: 'ag-alarme' + (passou ? ' passou' : ''), role: 'alert'},
+        el('span', {class: 'ic', 'aria-hidden': 'true'}, '⚠'),
+        el('div', {}, el('b', {}, 'Tmax ' + a.critico + ': '), (v.senha || 'Uma senha') + ' está há ', el('b', {class: 'num'}, fmt(v.m)), ' na fila. ' + (passou ? 'Passou do limite.' : 'Chame em seguida.')),
+        el('div', {class: 'cd num'}, passou ? '+' + fmt(-falta) : fmt(falta), el('small', {}, passou ? 'acima de ' + a.critico + ' min' : 'até ' + a.critico + ' min'))));
+    } else alarme.replaceChildren();
+    const chip = (s) => {
+      const n = nivelEspera(s.m), marca = n === 'crit' || n === 'quase' ? '⚠' : n === 'alerta' ? '!' : '';
+      return el('li', {class: 'fchip ' + n, title: (s.servico ? s.servico + ' · ' : '') + (s.chegada ? 'chegou ' + s.chegada : '')},
+        marca ? el('span', {'aria-hidden': 'true'}, marca) : '', el('b', {class: 'num'}, s.senha || '—'), el('span', {class: 'q num'}, fmt(s.m)),
+        marca ? el('span', {class: 'sr'}, n === 'alerta' ? ' passou de ' + a.espera + ' min' : ' perto do limite') : '');
+    };
+    const maxA = atd.length ? atd[0].m : null;
+    box.replaceChildren(el('div', {class: 'ag-fila'},
+      el('div', {class: 'ag-big num'}, String(esp.length), el('small', {}, esp.length === 1 ? 'esperando' : 'esperando')),
+      esp.length ? el('ul', {class: 'fchips', 'aria-label': 'Fila, da mais antiga para a mais nova'}, ...esp.map(chip))
+        : el('div', {class: 'ag-ok'}, el('span', {'aria-hidden': 'true', style: 'font-size:20px'}, '✓'), 'Ninguém esperando. A fila está zerada.')),
+      el('div', {class: 'ag-sub'}, el('span', {}, 'Em atendimento: ', el('b', {class: 'num'}, String(atd.length))),
+        el('span', {}, 'Mais longo: ', el('b', {class: 'num' + (maxA != null && maxA >= a.atendimento ? ' cmp ruim' : '')}, maxA == null ? '—' : fmt(maxA) + ' min')),
+        el('span', {}, 'Alertas: espera ' + a.espera + ' min · atendimento ' + a.atendimento + ' min · Tmax ' + a.critico + ' min')));
+    mesas.replaceChildren(...(atd.length ? atd.map((s) => {
+      const al = nivelAtend(s.m) === 'alerta', p = Math.max(0, Math.min(100, (s.m || 0) / (a.atendimento * 1.5) * 100));
+      return el('div', {class: 'mesa' + (al ? ' alerta' : '')},
+        el('span', {}, s.agente || 'Guichê ' + (s.guiche || '?'), el('span', {class: 's'}, (s.guiche ? ' · guichê ' + s.guiche : '') + (s.senha ? ' · ' + s.senha : ''))),
+        el('span', {class: 't num'}, (al ? '! ' : '') + fmt(s.m)), el('span', {class: 'b', 'aria-hidden': 'true'}, el('i', {style: 'width:' + p.toFixed(1) + '%'})));
+    }) : [el('p', {class: 'mut sm'}, 'Ninguém em atendimento.')]));
+    if (window.Agora && Date.now() - ultLinha > 20000) { ultLinha = Date.now(); window.Agora.vivo(atd); }
   }
-  function ehOcupado() { const a = document.activeElement; return a && a.closest && a.closest('#av-corpo') && /INPUT|SELECT|TEXTAREA/.test(a.tagName); }
 
   function botaoNotif() {
     const b = $('#av-notif'), s = $('#av-som'); if (!b) return;

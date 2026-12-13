@@ -118,7 +118,7 @@
     $('#u-nm').textContent = E.user.nome; $('#u-av').textContent = (E.user.nome || '?').trim().charAt(0).toUpperCase();
     const gestao = E.user.papel !== 'visualizador', admin = E.user.papel === 'admin';
     $$('[data-papel]').forEach((t) => { t.hidden = (t.dataset.papel === 'gestao' && !gestao) || (t.dataset.papel === 'admin' && !admin); });
-    irPara((location.hash || '#geral').slice(1), true);
+    irPara((location.hash || '#hoje').slice(1), true);
     await carregar();
     if (admin) carregarUsuarios();
   }
@@ -154,15 +154,25 @@
   }
   $('#b-sair').addEventListener('click', () => sair(false));
   $('#b-atual').addEventListener('click', () => carregar(true));
+  function marcarTema() { const t = document.documentElement.dataset.tema === 'claro'; $('#b-tema').setAttribute('aria-pressed', String(t)); $('meta[name=theme-color]').content = t ? '#1a1f29' : '#0b0d12'; }
+  $('#b-tema').addEventListener('click', () => {
+    const t = document.documentElement.dataset.tema === 'claro' ? 'escuro' : 'claro';
+    document.documentElement.dataset.tema = t;
+    try { localStorage.setItem('painel.tema', t); } catch (e) { /* ok */ }
+    marcarTema(); render(false);
+  });
+  marcarTema();
 
   /* ================= navegação e filtros ================= */
   function irPara(v, inicial) {
-    const tab = $$('.tab').find((t) => t.dataset.view === v && !t.hidden) || $('.tab[data-view=geral]');
+    if (v === 'aovivo') v = 'hoje'; // Ao vivo virou parte de Agora
+    const tab = $$('.tab').find((t) => t.dataset.view === v && !t.hidden) || $('.tab[data-view=hoje]');
     if (E.view !== tab.dataset.view) E.entrouEm = Date.now();
     E.view = tab.dataset.view;
     $$('.tab').forEach((t) => { t.setAttribute('aria-selected', String(t === tab)); t.tabIndex = t === tab ? 0 : -1; });
     $$('.view').forEach((s) => { s.hidden = s.id !== 'view-' + E.view; });
-    $('#filtros').hidden = ['acessos', 'escalas', 'ajustes', 'aovivo'].indexOf(E.view) >= 0;
+    $('#filtros').hidden = ['acessos', 'escalas', 'ajustes'].indexOf(E.view) >= 0;
+    $$('[data-f=periodo]').forEach((g) => { g.parentNode.hidden = E.view === 'hoje'; });
     $('#fl-dias').hidden = E.view !== 'geral';
     if (location.hash.slice(1) !== E.view) history.replaceState(null, '', '#' + E.view);
     if (!inicial) render(true);
@@ -244,8 +254,8 @@
   const fpc = (v) => (isFinite(v) ? fp(v) : '—');
   const KPIS = () => [
     {k: 'senhas', l: 'senhas no período', fmt: (v) => f0.format(v), melhor: 0},
-    {k: 'tempo', l: 'TMA · tempo médio de atendimento (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTMA},
-    {k: 'espera', l: 'TME · tempo médio de espera (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTME},
+    {k: 'tempo', l: 'TMA, tempo médio de atendimento (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTMA},
+    {k: 'espera', l: 'TME, tempo médio de espera (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTME},
     {k: 'pct', l: 'esperaram mais de 10 min', fmt: fp, melhor: -1},
     {k: 'aval', l: 'pesquisas avaliadas no dia', fmt: fpc, melhor: 1, sub2: (m) => (isFinite(m.otimo) ? fp(m.otimo) + ' das avaliadas: Ótimo' : '')},
   ];
@@ -271,7 +281,7 @@
         const bom = d.melhor === 0 ? null : (d.melhor < 0 ? !sobe : sobe);
         dl.className = 'd ' + (Math.abs(v) < 0.5 ? 'neu' : bom === null ? 'neu' : bom ? 'bom' : 'ruim');
         dl.textContent = (sobe ? '▲ ' : '▼ ') + f1.format(Math.abs(v)) + '% vs. período anterior';
-      } else { dl.className = 'd neu'; dl.textContent = d.sub || (ant ? 'sem período anterior completo para comparar' : ''); }
+      } else { dl.className = 'd neu'; dl.textContent = d.sub || ''; }
       if (serie) spark($('svg.sp', c), serie.map((x) => x[d.k]), d.melhor);
     });
   }
@@ -312,7 +322,8 @@
       {k: 'pct', l: 'esperaram mais de 10 min', fmt: fp, melhor: -1},
       {k: 'aval', l: 'pesquisas avaliadas até agora', fmt: fpc, melhor: 1, sub2: (x) => (isFinite(x.otimo) ? fp(x.otimo) + ' das avaliadas: Ótimo' : '')},
     ], m, null, null, a);
-    barras($('#c-hoje'), porFaixa(rows, 1), 'senhas', {un: 'senhas', fmt: (v) => f0.format(v), a: a, ref: ref, refUn: 'média'});
+    window.Agora.linha($('#c-hoje'), {dia: dia, faixas: porFaixa(rows, 1), ref: ref});
+    if (VIEWS.aovivo) VIEWS.aovivo();
   }
 
   function heat() {
@@ -427,7 +438,7 @@
     const pico = (f) => picos().indexOf(f) >= 0;
     const bars = svg.append('g').selectAll('rect').data(rows).join('rect')
       .attr('x', (r) => x(r.faixa)).attr('width', x.bandwidth()).attr('rx', Math.min(4, x.bandwidth() / 3))
-      .style('fill', (r) => (o.limite && r[campo] > o.limite ? 'var(--bad)' : pico(r.faixa) ? 'var(--c2)' : 'var(--c1)'))
+      .style('fill', (r) => (o.limite && r[campo] > o.limite ? 'var(--warn)' : pico(r.faixa) ? 'var(--c2)' : 'var(--c1)'))
       .attr('y', o.a ? y(0) : (r) => y(r[campo])).attr('height', o.a ? 0 : (r) => y(0) - y(r[campo]));
     if (o.a) bars.transition().duration(550).delay((r, i) => i * 14).ease(d3.easeCubicOut).attr('y', (r) => y(r[campo])).attr('height', (r) => y(0) - y(r[campo]));
     if (o.ref && o.ref.length) {
