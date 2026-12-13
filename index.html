@@ -255,6 +255,19 @@ header.bar .in2{max-width:none}
   #toasts{bottom:calc(72px + env(safe-area-inset-bottom))}
 }
 @media (max-width:420px){.tab{font-size:10.5px}.tema span{display:none}}
+/* Filtros em modal */
+.fbtn{gap:8px;min-height:40px}.fcnt{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--c1);color:var(--on);font-size:12px;font-weight:700;display:inline-grid;place-items:center}
+.fresumo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fresumo button{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:99px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.fresumo button:hover{border-color:var(--c1)}
+#dlg-filtros{width:min(520px,94vw);max-width:none;padding:0}
+.dfil{display:grid;gap:14px;padding:18px 20px}
+.df-cab{display:flex;align-items:center;justify-content:space-between}.df-cab .btn{min-height:36px;width:36px;padding:0}
+.df-g{border:0;margin:0;padding:0;display:grid;gap:8px}.df-g legend{font-size:13px;color:var(--mut);margin-bottom:6px;padding:0}
+.df-g .seg{flex-wrap:wrap;overflow:visible}.df-g .seg button{min-height:36px;padding:6px 12px;font-size:14px}
+.df-datas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=date].in{color-scheme:inherit}
+@media (max-width:600px){#dlg-filtros{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:16px 16px 0 0;border-bottom:0}.dfil{padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
 /* Agora */
 .ag-alarme{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;background:color-mix(in srgb,var(--bad) 14%,var(--panel));border:1px solid var(--bad);border-radius:var(--r);padding:12px 20px}
 .ag-alarme .ic{font-size:22px;color:var(--bad)}.ag-alarme b{color:var(--bad)}
@@ -338,18 +351,10 @@ header.bar .in2{max-width:none}
   </div></header>
 
   <div class="filtros" id="filtros"><div class="in2">
-    <div class="fl">Período
-      <div class="seg" data-f="periodo" role="group" aria-label="Período">
-        <button data-v="7">7 dias</button><button data-v="30">30 dias</button><button data-v="60">60 dias</button><button data-v="todos">Tudo</button>
-      </div></div>
-    <div class="fl" id="fl-dias">Dias
-      <div class="seg" data-f="dias" role="group" aria-label="Tipo de dia">
-        <button data-v="uteis">Seg a sex</button><button data-v="sabado">Sábados</button>
-      </div></div>
-    <div class="fl">Senhas fictícias
-      <div class="seg" data-f="fict" role="group" aria-label="Senhas fictícias">
-        <button data-v="incluir">Incluir</button><button data-v="excluir">Excluir</button><button data-v="so">Só elas</button>
-      </div></div>
+    <button class="btn fbtn" id="b-filtros" aria-haspopup="dialog" aria-controls="dlg-filtros" title="Filtros (F)">
+      <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 1v-7.5Z"/></svg>
+      <span>Filtros</span><span class="fcnt" id="f-cnt" hidden></span></button>
+    <div class="fresumo" id="f-resumo" aria-live="polite"></div>
   </div></div>
 
   <main id="main" aria-live="off">
@@ -446,6 +451,29 @@ header.bar .in2{max-width:none}
   </main>
 </div>
 
+<dialog id="dlg-filtros" aria-labelledby="df-t"><form method="dialog" class="dfil">
+  <div class="df-cab"><h2 id="df-t">Filtros</h2><button class="btn sm" value="fechar" aria-label="Fechar">✕</button></div>
+  <fieldset class="df-g" id="df-periodo"><legend>Período</legend>
+    <div class="seg" data-f="periodo" role="group" aria-label="Período">
+      <button type="button" data-v="7">7 dias</button><button type="button" data-v="30">30 dias</button><button type="button" data-v="60">60 dias</button><button type="button" data-v="mes">Mês</button><button type="button" data-v="datas">Entre datas</button><button type="button" data-v="todos">Tudo</button>
+    </div>
+    <label class="fld" id="df-mes" hidden>Mês<select class="in" id="f-mes"></select></label>
+    <div class="df-datas" id="df-datas" hidden>
+      <label class="fld">De<input class="in num" type="date" id="f-de"></label>
+      <label class="fld">Até<input class="in num" type="date" id="f-ate"></label>
+    </div>
+    <div class="mut sm" id="df-per-txt"></div>
+  </fieldset>
+  <fieldset class="df-g" id="fl-dias"><legend>Dias nos gráficos por meia hora</legend>
+    <div class="seg" data-f="dias" role="group" aria-label="Tipo de dia">
+      <button type="button" data-v="uteis">Seg a sex</button><button type="button" data-v="sabado">Sábados</button>
+    </div></fieldset>
+  <fieldset class="df-g"><legend>Senhas fictícias</legend>
+    <div class="seg" data-f="fict" role="group" aria-label="Senhas fictícias">
+      <button type="button" data-v="incluir">Incluir</button><button type="button" data-v="excluir">Excluir</button><button type="button" data-v="so">Só elas</button>
+    </div></fieldset>
+  <div class="dl-b"><button type="button" class="btn" id="f-limpar">Voltar ao padrão</button><button class="btn pri" value="ok">Pronto</button></div>
+</form></dialog>
 <dialog id="dlg"><form method="dialog" id="dlg-f"><h2 id="dlg-t"></h2><div id="dlg-c" class="sm"></div><div class="dl-b"><button class="btn" value="no">Cancelar</button><button class="btn pri" id="dlg-ok" value="ok">Confirmar</button></div></form></dialog>
 <div id="tip" role="tooltip"></div>
 <div id="toasts" aria-live="polite"></div>

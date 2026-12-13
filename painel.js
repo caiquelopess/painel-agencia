@@ -17,7 +17,8 @@
   const hora = (d) => d.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', timeZone: 'America/Bahia'});
 
   const PREF = 'painel.prefs.v1';
-  const E = Object.assign({periodo: '30', dias: 'uteis', fict: 'incluir', metrica: 'senhas', heat: 'senhas'},
+  const PADRAO_F = {periodo: '30', dias: 'uteis', fict: 'incluir', mes: '', de: '', ate: ''};
+  const E = Object.assign({periodo: '30', dias: 'uteis', fict: 'incluir', mes: '', de: '', ate: '', metrica: 'senhas', heat: 'senhas'},
     lerJSON(localStorage, PREF), {
       token: null, user: null, faixa: [], agente: [], geradoEm: '', recebidoEm: 0, assin: '', online: true,
       cfg: Motor.config({}), equipe: [], escalas: [],
@@ -25,7 +26,7 @@
     });
   const VIEWS = {}; // abas extras (escalas.js, ajustes.js) se registram aqui
   function lerJSON(st, k) { try { return JSON.parse(st.getItem(k)) || {}; } catch (e) { return {}; } }
-  function salvarPrefs() { try { localStorage.setItem(PREF, JSON.stringify({periodo: E.periodo, dias: E.dias, fict: E.fict, metrica: E.metrica, heat: E.heat})); } catch (e) { /* sem armazenamento */ } }
+  function salvarPrefs() { try { localStorage.setItem(PREF, JSON.stringify({periodo: E.periodo, mes: E.mes, de: E.de, ate: E.ate, dias: E.dias, fict: E.fict, metrica: E.metrica, heat: E.heat})); } catch (e) { /* sem armazenamento */ } }
 
   /* ================= servidor ================= */
   async function api(acao, extra) {
@@ -172,8 +173,9 @@
     $$('.tab').forEach((t) => { t.setAttribute('aria-selected', String(t === tab)); t.tabIndex = t === tab ? 0 : -1; });
     $$('.view').forEach((s) => { s.hidden = s.id !== 'view-' + E.view; });
     $('#filtros').hidden = ['acessos', 'escalas', 'ajustes'].indexOf(E.view) >= 0;
-    $$('[data-f=periodo]').forEach((g) => { g.parentNode.hidden = E.view === 'hoje'; });
+    $('#df-periodo').hidden = E.view === 'hoje';
     $('#fl-dias').hidden = E.view !== 'geral';
+    resumoFiltros();
     if (location.hash.slice(1) !== E.view) history.replaceState(null, '', '#' + E.view);
     if (!inicial) render(true);
   }
@@ -188,12 +190,15 @@
   function marcarSegs() { $$('.seg[data-f]').forEach((g) => $$('button', g).forEach((b) => b.setAttribute('aria-pressed', String(E[g.dataset.f] === b.dataset.v)))); }
   $$('.seg[data-f]').forEach((g) => g.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
-    E[g.dataset.f] = b.dataset.v; salvarPrefs(); marcarSegs(); render(true);
+    E[g.dataset.f] = b.dataset.v;
+    if (g.dataset.f === 'periodo' && (b.dataset.v === 'mes' || b.dataset.v === 'datas')) prepararFiltros();
+    aplicarFiltro();
   }));
 
   document.addEventListener('keydown', (ev) => {
     if (!E.user || ev.target.closest('input,select,textarea,dialog') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (ev.key === 'r' || ev.key === 'R') { carregar(true); return; }
+    if ((ev.key === 'f' || ev.key === 'F') && !$('#filtros').hidden) { ev.preventDefault(); abrirFiltros(); return; }
     if (ev.key === 'g' || ev.key === 'G') { irPara('hoje'); buscarNoGestor(); return; }
     const vis = $$('.tab').filter((t) => !t.hidden), n = Number(ev.key);
     if (n >= 1 && n <= vis.length) irPara(vis[n - 1].dataset.view);
@@ -206,9 +211,65 @@
     const fim0 = ultimoDia();
     if (!fim0) return null;
     if (E.periodo === 'todos') return anterior ? null : ['0000-00-00', fim0];
-    const n = Number(E.periodo), fim = anterior ? somaDias(fim0, -n) : fim0;
+    if (E.periodo === 'mes' && /^\d{4}-\d{2}$/.test(E.mes)) {
+      const m = anterior ? mesAntes(E.mes) : E.mes, ult = fimDoMes(m);
+      return [m + '-01', anterior ? ult : (ult < fim0 ? ult : fim0)];
+    }
+    if (E.periodo === 'datas' && E.de && E.ate) {
+      const de = E.de < E.ate ? E.de : E.ate, ate = E.de < E.ate ? E.ate : E.de, n = difDias(de, ate) + 1;
+      return anterior ? [somaDias(de, -n), somaDias(de, -1)] : [de, ate];
+    }
+    const n = Number(E.periodo) || 30, fim = anterior ? somaDias(fim0, -n) : fim0;
     return [somaDias(fim, -(n - 1)), fim];
   }
+  const mesAntes = (m) => { const d = new Date(m + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
+  const fimDoMes = (m) => { const d = new Date(m + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
+  const difDias = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const nomeMes = (m) => MESES[Number(m.slice(5, 7)) - 1] + ' de ' + m.slice(0, 4);
+  const mesesComDados = () => Array.from(new Set(E.faixa.map((r) => r.Data.slice(0, 7)))).sort().reverse();
+  function rotuloPeriodo() {
+    if (E.periodo === 'todos') return 'Tudo';
+    if (E.periodo === 'mes' && E.mes) { const t = nomeMes(E.mes); return t.charAt(0).toUpperCase() + t.slice(1); }
+    if (E.periodo === 'datas' && E.de && E.ate) { const a = E.de < E.ate ? E.de : E.ate, b = E.de < E.ate ? E.ate : E.de; return dataBR(a) + '/' + a.slice(2, 4) + ' a ' + dataBR(b) + '/' + b.slice(2, 4); }
+    return (Number(E.periodo) || 30) + ' dias';
+  }
+  function resumoFiltros() {
+    const box = $('#f-resumo'); if (!box) return;
+    const itens = [];
+    if (E.view !== 'hoje') itens.push(rotuloPeriodo());
+    if (E.view === 'geral') itens.push(E.dias === 'sabado' ? 'Sábados' : 'Seg a sex');
+    itens.push(E.fict === 'incluir' ? 'Com fictícias' : E.fict === 'excluir' ? 'Sem fictícias' : 'Só fictícias');
+    box.replaceChildren(...itens.map((t) => el('button', {type: 'button', onclick: abrirFiltros, title: 'Mudar filtros'}, t)));
+    const n = (E.periodo !== PADRAO_F.periodo && E.view !== 'hoje' ? 1 : 0) + (E.fict !== PADRAO_F.fict ? 1 : 0) + (E.dias !== PADRAO_F.dias && E.view === 'geral' ? 1 : 0);
+    $('#f-cnt').hidden = !n; $('#f-cnt').textContent = n;
+  }
+  function prepararFiltros() {
+    const ms = mesesComDados(), sel = $('#f-mes');
+    if (!E.mes || ms.indexOf(E.mes) < 0) E.mes = ms[0] || '';
+    sel.replaceChildren(...ms.map((m) => el('option', {value: m}, nomeMes(m))));
+    sel.value = E.mes;
+    const dias = E.faixa.map((r) => r.Data).sort(), d0 = dias[0] || '', d1 = dias[dias.length - 1] || '';
+    ['#f-de', '#f-ate'].forEach((id) => { const i = $(id); i.min = d0; i.max = d1; });
+    if (!E.de) E.de = d1 ? somaDias(d1, -29) < d0 ? d0 : somaDias(d1, -29) : '';
+    if (!E.ate) E.ate = d1;
+    $('#f-de').value = E.de; $('#f-ate').value = E.ate;
+    mostrarPeriodo();
+  }
+  function mostrarPeriodo() {
+    $('#df-mes').hidden = E.periodo !== 'mes'; $('#df-datas').hidden = E.periodo !== 'datas';
+    const j = E.faixa.length ? janela(false) : null;
+    $('#df-per-txt').textContent = j ? 'Mostrando de ' + dataBR(j[0] < (E.faixa.map((r) => r.Data).sort()[0] || j[0]) ? E.faixa.map((r) => r.Data).sort()[0] : j[0]) + ' a ' + dataBR(j[1]) + '.' : '';
+  }
+  function abrirFiltros() { prepararFiltros(); marcarSegs(); const d = $('#dlg-filtros'); if (!d.open) d.showModal(); }
+  function aplicarFiltro() { salvarPrefs(); marcarSegs(); mostrarPeriodo(); resumoFiltros(); render(true); }
+  $('#b-filtros').addEventListener('click', abrirFiltros);
+  $('#f-mes').addEventListener('change', (ev) => { E.mes = ev.target.value; E.periodo = 'mes'; aplicarFiltro(); });
+  ['#f-de', '#f-ate'].forEach((id) => $(id).addEventListener('change', () => {
+    const de = $('#f-de').value, ate = $('#f-ate').value; if (!de || !ate) return;
+    E.de = de; E.ate = ate; E.periodo = 'datas'; aplicarFiltro();
+  }));
+  $('#f-limpar').addEventListener('click', () => { Object.assign(E, {periodo: PADRAO_F.periodo, dias: PADRAO_F.dias, fict: PADRAO_F.fict}); aplicarFiltro(); });
   const feriado = (d) => E.cfg.feriados.indexOf(d) >= 0 || C.EXCLUIR.indexOf(d) >= 0;
   const picos = () => E.cfg.picos;
   const filtra = (rows, j) => (!j ? [] : rows.filter((r) => r.Data >= j[0] && r.Data <= j[1] && !feriado(r.Data) && okFict(r.Fict)));
