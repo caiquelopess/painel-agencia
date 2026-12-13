@@ -6,6 +6,9 @@
  *  - Ranking A a E só decide a ordem dentro dos horários justos: no máximo N rápidos (A/B) saindo no mesmo horário.
  *  - Escala de trabalho: rodízio dos mesmos turnos da semana anterior, equilibrando a carga (saídas tarde, sábados)
  *    das últimas semanas e espalhando os mais rápidos entre os turnos.
+ *  - Sábado por equipes: o quadro é dividido em equipes (A, B, C) e, a cada sábado, uma equipe folga, em rodízio.
+ *    Quem folga no sábado recebe um turno de semana sem sábado; as outras equipes trabalham.
+ *  - Almoço: no máximo N pessoas da mesa saindo no mesmo horário.
  */
 (function (root, fabrica) {
   if (typeof module === 'object' && module.exports) module.exports = fabrica();
@@ -17,7 +20,8 @@
     metaTMA: 8.5, metaTME: 7,
     picos: ['11:00', '11:30', '15:00'],
     feriados: ['2026-12-08'],
-    almoco: {duracao: 60, inicio: '12:00', fim: '14:30', minHoras: 3, maxHoras: 4, proibidos: ['11:30', '15:00'], turnoMinimo: 6, maxRapidos: 2},
+    almoco: {duracao: 60, inicio: '12:00', fim: '14:30', minHoras: 3, maxHoras: 4, proibidos: ['11:30', '15:00'], turnoMinimo: 6, maxRapidos: 2, maxJuntos: 2},
+    sabado: {equipes: 3, folga: {semana: '2026-12-07', equipe: 'A'}}, // a equipe A folgou no sábado 12/12/2026
     nivel: {cortes: [0.9, 1.0, 1.1, 1.2], minAtendimentos: 120, dias: 90},
     alertas: {atendimento: 15, espera: 15, critico: 30},
   };
@@ -30,7 +34,45 @@
       almoco: Object.assign({}, PADRAO.almoco, c.almoco || {}),
       nivel: Object.assign({}, PADRAO.nivel, c.nivel || {}),
       alertas: Object.assign({}, PADRAO.alertas, c.alertas || {}),
+      sabado: {equipes: Math.min(6, Math.max(2, Math.round(num((c.sabado || {}).equipes, PADRAO.sabado.equipes)))),
+        folga: Object.assign({}, PADRAO.sabado.folga, (c.sabado || {}).folga || {})},
     };
+  }
+
+  /* ---------- equipes do sábado ---------- */
+  const LETRAS = 'ABCDEF';
+  /** Letras das equipes em uso (A, B, C...). */
+  function letrasEquipes(cfg) { return LETRAS.slice(0, config(cfg).sabado.equipes).split(''); }
+  /** Equipe que folga no sábado da semana (segunda-feira AAAA-MM-DD). */
+  function equipeFolga(semana, cfg) {
+    const s = config(cfg).sabado, n = s.equipes, base = segunda(s.folga.semana || PADRAO.sabado.folga.semana);
+    const k = Math.round((Date.parse(segunda(semana) + 'T12:00:00Z') - Date.parse(base + 'T12:00:00Z')) / (7 * 864e5));
+    const i0 = Math.max(0, LETRAS.indexOf(s.folga.equipe || 'A'));
+    return LETRAS[(((i0 + k) % n) + n) % n];
+  }
+  /**
+   * Equipe do sábado de cada pessoa: a escolhida em Ajustes; sem escolha, a que o histórico mostra
+   * (semanas publicadas em que a pessoa trabalhou de segunda a sexta e folgou no sábado, as mais recentes pesando mais).
+   * Novata sem histórico vai na equipe de quem a acompanha. Devolve {id: {eq, origem: 'ajustes'|'historico'|''}}.
+   */
+  function equipesSabado(equipe, escalas, cfg) {
+    const L = letrasEquipes(cfg), out = {}, pub = (escalas || []).filter((e) => e.status === 'publicada').sort((a, b) => (a.semana < b.semana ? 1 : -1));
+    (equipe || []).forEach((p) => {
+      if (L.indexOf(p.equipeSab) >= 0) { out[p.id] = {eq: p.equipeSab, origem: 'ajustes'}; return; }
+      const voto = {}; let k = 0;
+      pub.forEach((e) => {
+        const t = e.turnos && e.turnos[p.id];
+        if (!t || !turno(t.u) || deFerias(p, e.semana)) return;
+        if (!turno(t.s)) { const l = equipeFolga(e.semana, cfg); voto[l] = (voto[l] || 0) + Math.pow(0.8, k); }
+        k++;
+      });
+      const best = Object.keys(voto).sort((a, b) => voto[b] - voto[a])[0];
+      out[p.id] = {eq: best || '', origem: best ? 'historico' : ''};
+    });
+    (equipe || []).forEach((p) => {
+      if (!out[p.id].eq && p.novata && p.acompanha && out[p.acompanha] && out[p.acompanha].eq) out[p.id] = {eq: out[p.acompanha].eq, origem: 'historico'};
+    });
+    return out;
   }
   function num(v, p) { const n = Number(v); return isFinite(n) && n > 0 ? n : p; }
   function lista(v, p) { return Array.isArray(v) ? v.slice() : p.slice(); }
@@ -166,16 +208,18 @@
       return cap;
     });
     const custo = (esc) => {
-      const cap = base.slice(); let c = 0; const porIni = {}, tri = [];
+      const cap = base.slice(); let c = 0; const porIni = {}, tri = [], juntos = {};
       pessoas.forEach((x, k) => {
         const s = esc[k]; if (s == null) return;
         if (x.p.funcao === 'triagem') { tri.push(s); return; }
         if (!x.p.novata) FAIXAS.forEach((m, i) => { if (s <= m && m < s + a.duracao) cap[i] -= peso(R[x.id]); });
         if (rapido(R[x.id])) porIni[s] = (porIni[s] || 0) + 1;
+        if (!x.p.novata) juntos[s] = (juntos[s] || 0) + 1;
         c += 0.002 * Math.abs(s - (x.tr.ini + (a.minHoras + a.maxHoras) * 30)) / 30; // desempate: perto do meio da janela justa
       });
       FAIXAS.forEach((m, i) => { const l = dem[i] / Math.max(cap[i], 0.3); c += l * l; });
       Object.keys(porIni).forEach((s) => { if (porIni[s] > a.maxRapidos) c += 1000 * (porIni[s] - a.maxRapidos); });
+      Object.keys(juntos).forEach((s) => { if (juntos[s] > a.maxJuntos) c += 400 * (juntos[s] - a.maxJuntos); });
       for (let i = 0; i < tri.length; i++) for (let j = i + 1; j < tri.length; j++) if (Math.abs(tri[i] - tri[j]) < a.duracao) c += 500;
       return c;
     };
@@ -221,7 +265,7 @@
   }
 
   /** Avisos sobre a escala. tipo: 'erro' (quebra regra), 'aviso' (atenção), 'info'. */
-  function validar(escala, equipe, rank, cfg) {
+  function validar(escala, equipe, rank, cfg, escalas) {
     cfg = config(cfg);
     const a = cfg.almoco, R = (rank && rank.porId) || {}, out = [], P = porId(equipe), al = escala.almoco || {};
     const nome = (id) => (P[id] ? P[id].nome : id);
@@ -244,6 +288,20 @@
       }
       if (s + a.duracao > x.tr.fim || s < x.tr.ini) out.push({tipo: 'erro', ids: [x.id], txt: nome(x.id) + ': almoço fora do turno.'});
       if (x.p.funcao === 'triagem') tri.push(x); else if (rapido(R[x.id])) (porIni[s] = porIni[s] || []).push(x.id);
+    });
+    const juntos = {};
+    g.mesa.forEach((x) => { const s = min(al[x.id]); if (s != null && !x.p.novata) (juntos[s] = juntos[s] || []).push(x.id); });
+    Object.keys(juntos).forEach((s) => {
+      if (juntos[s].length > a.maxJuntos) out.push({tipo: 'aviso', ids: juntos[s], txt: juntos[s].length + ' pessoas da mesa saem juntas para almoçar às ' + hm(Number(s)) + ' (' + juntos[s].map(nome).join(', ') + '). O limite é ' + a.maxJuntos + '.'});
+    });
+    // Sábado por equipes
+    const EQ = equipesSabado(equipe, escalas, cfg), folga = equipeFolga(escala.semana, cfg), trocou = {};
+    (escala.trocas || []).forEach((t) => { if (t.parte !== 'semana') { trocou[t.a] = 1; trocou[t.b] = 1; } });
+    ativos(equipe, escala.semana).filter((p) => p.funcao !== 'estagio').forEach((p) => {
+      const t = escala.turnos && escala.turnos[p.id], eq = EQ[p.id] && EQ[p.id].eq;
+      if (!t || !eq || !turno(t.u)) return;
+      if (eq === folga && turno(t.s)) out.push({tipo: trocou[p.id] ? 'info' : 'aviso', ids: [p.id], txt: nome(p.id) + ' é da equipe ' + eq + ', que folga neste sábado, mas está escalada' + (trocou[p.id] ? ' (troca).' : '.')});
+      else if (eq !== folga && !turno(t.s)) out.push({tipo: 'info', ids: [p.id], txt: nome(p.id) + ' (equipe ' + eq + ') está sem sábado; quem folga nesta semana é a equipe ' + folga + '.'});
     });
     Object.keys(porIni).forEach((s) => {
       if (porIni[s].length > a.maxRapidos) out.push({tipo: 'aviso', ids: porIni[s], txt: porIni[s].length + ' dos mais rápidos saem juntos às ' + hm(Number(s)) + ' (' + porIni[s].map(nome).join(', ') + ').'});
@@ -306,6 +364,7 @@
     const R = (rank && rank.porId) || {}, fixos = opts.fixos || {}, atual = opts.atual || {};
     const hist = historico(escalas, semana, 4), ant = (anterior && anterior.turnos) || {}, out = {};
     const P = porId(equipe), sorte = rng('trabalho|' + semana);
+    const EQ = equipesSabado(equipe, escalas, cfg), folga = equipeFolga(semana, cfg);
     ['mesa', 'triagem', 'estagio'].forEach((fn) => {
       const doGrupo = (p) => (p.funcao || 'mesa') === fn;
       const gente = ativos(equipe, semana).filter(doGrupo);
@@ -322,10 +381,28 @@
         const k = Object.keys(n).sort((x, y) => n[y] - n[x] || (x < y ? -1 : 1))[0];
         return pac.findIndex((x) => chave(x) === k);
       };
-      while (pac.length > livres.length && pac.length) pac.splice(maisComum(), 1);
-      while (pac.length < livres.length) pac.push(pac.length ? copia(pac[maisComum()]) : {u: '', s: ''});
       if (!livres.length) return;
-      const n = livres.length;
+      // Sábado por equipes: quem é da equipe de folga recebe turno sem sábado; os demais, turno com sábado.
+      // Sem equipe conhecida para ninguém do grupo, vale o rodízio simples de antes.
+      const temEq = livres.some((p) => EQ[p.id] && EQ[p.id].eq);
+      const folgam = temEq ? livres.filter((p) => EQ[p.id] && EQ[p.id].eq === folga) : [];
+      const trabalham = temEq ? livres.filter((p) => folgam.indexOf(p) < 0) : livres;
+      const comum = (lst) => { const n = {}; lst.forEach((x) => { n[chave(x)] = (n[chave(x)] || 0) + 1; }); const k = Object.keys(n).sort((x, y) => n[y] - n[x] || (x < y ? -1 : 1))[0]; return lst.findIndex((x) => chave(x) === k); };
+      const ajustar = (lst, n, criar) => { lst = lst.slice(); while (lst.length > n) lst.splice(comum(lst), 1); while (lst.length < n) lst.push(lst.length ? copia(lst[comum(lst)]) : criar()); return lst; };
+      let pF, pS;
+      if (temEq) {
+        const semSab = pac.filter((x) => !turno(x.s)), comSab = pac.filter((x) => turno(x.s));
+        const sabComum = comSab.length ? comSab[comum(comSab)].s : '09:00-13:00';
+        pF = ajustar(semSab, folgam.length, () => ({u: comSab.length ? comSab[comum(comSab)].u : '09:00-18:00', s: ''}));
+        pS = ajustar(comSab, trabalham.length, () => ({u: semSab.length ? semSab[comum(semSab)].u : '09:00-18:00', s: sabComum}));
+        pac = pF.concat(pS);
+      } else {
+        while (pac.length > livres.length && pac.length) pac.splice(maisComum(), 1);
+        while (pac.length < livres.length) pac.push(pac.length ? copia(pac[maisComum()]) : {u: '', s: ''});
+      }
+      const ordemP = folgam.concat(trabalham), nF = folgam.length;
+      livres.length = 0; ordemP.forEach((p) => livres.push(p));
+      const n = livres.length, mesmoBloco = (i, j) => (i < nF) === (j < nF);
       const perf = (esc) => { // rápidos espalhados: cada grupo de entrada com índice médio perto de 1
         let c = 0; const ent = {}, sab = {};
         esc.forEach((k, i) => {
@@ -348,10 +425,11 @@
       };
       let melhor = null, melhorC = Infinity;
       for (let rodada = 0; rodada < 25; rodada++) {
-        const esc = Array.from({length: n}, (x, i) => i).sort(() => sorte() - 0.5);
+        const a1 = Array.from({length: nF}, (x, i) => i).sort(() => sorte() - 0.5), a2 = Array.from({length: n - nF}, (x, i) => i + nF).sort(() => sorte() - 0.5);
+        const esc = a1.concat(a2);
         let c = custo(esc);
         for (let it = 0; it < 60 * n; it++) {
-          const i = Math.floor(sorte() * n), j = Math.floor(sorte() * n); if (i === j) continue;
+          const i = Math.floor(sorte() * n), j = Math.floor(sorte() * n); if (i === j || !mesmoBloco(i, j)) continue;
           const t = esc[i]; esc[i] = esc[j]; esc[j] = t;
           const c2 = custo(esc);
           if (c2 <= c) c = c2; else { esc[j] = esc[i]; esc[i] = t; }
@@ -409,5 +487,5 @@
   return {PADRAO: PADRAO, config: config, min: min, hm: hm, turno: turno, textoTurno: textoTurno, curto: curto, somaDias: somaDias, segunda: segunda,
     deFerias: deFerias, ativos: ativos, porId: porId, norm: norm, ranking: ranking, rapido: rapido, precisaAlmoco: precisaAlmoco, opcoesAlmoco: opcoesAlmoco,
     cobertura: cobertura, gerarAlmoco: gerarAlmoco, coberturaNovatas: coberturaNovatas, validar: validar, carga: carga, historico: historico,
-    gerarTrabalho: gerarTrabalho, podeTrocar: podeTrocar, trocar: trocar, textoGrupo: textoGrupo, FAIXAS: FAIXAS.map(hm)};
+    gerarTrabalho: gerarTrabalho, podeTrocar: podeTrocar, trocar: trocar, textoGrupo: textoGrupo, FAIXAS: FAIXAS.map(hm), equipeFolga: equipeFolga, equipesSabado: equipesSabado, letrasEquipes: letrasEquipes};
 });

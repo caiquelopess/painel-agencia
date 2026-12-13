@@ -19,17 +19,20 @@
       picos: listaHoras(c.picos), fer: el('textarea', {class: 'in num', rows: 2, placeholder: '2026-12-25, 2027-01-01'}),
       dur: numero(c.almoco.duracao, 15, 15, 120), ini: hora(c.almoco.inicio), fim: hora(c.almoco.fim),
       minH: numero(c.almoco.minHoras, 0.5, 0, 8), maxH: numero(c.almoco.maxHoras, 0.5, 0, 8), proib: listaHoras(c.almoco.proibidos),
-      tmin: numero(c.almoco.turnoMinimo, 0.5, 0, 12), rap: numero(c.almoco.maxRapidos, 1, 1, 20),
+      tmin: numero(c.almoco.turnoMinimo, 0.5, 0, 12), rap: numero(c.almoco.maxRapidos, 1, 1, 20), junt: numero(c.almoco.maxJuntos, 1, 1, 20),
+      neq: numero(c.sabado.equipes, 1, 2, 6), fsab: el('input', {class: 'in num', type: 'date', value: M.somaDias(M.segunda(c.sabado.folga.semana), 5)}),
+      feq: el('select', {class: 'in'}, ...'ABCDEF'.split('').map((l) => el('option', {value: l}, 'Equipe ' + l))),
       cortes: c.nivel.cortes.map((x) => numero(x, 0.01, 0.1, 5)), minAt: numero(c.nivel.minAtendimentos, 10, 0, 5000), dias: numero(c.nivel.dias, 1, 7, 365),
       alAt: numero(c.alertas.atendimento, 1, 1, 120), alEs: numero(c.alertas.espera, 1, 1, 120), alCr: numero(c.alertas.critico, 1, 1, 180),
     };
-    i.fer.value = c.feriados.join(', ');
+    i.fer.value = c.feriados.join(', '); i.feq.value = c.sabado.folga.equipe;
     const salvar = el('button', {class: 'btn pri'}, 'Salvar parâmetros');
     salvar.onclick = async () => {
       const cfg = {metaTMA: Number(i.tma.value), metaTME: Number(i.tme.value), picos: lerHoras(i.picos.value),
         feriados: i.fer.value.split(/[\s,;]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort(),
         almoco: {duracao: Number(i.dur.value), inicio: i.ini.value, fim: i.fim.value, minHoras: Number(i.minH.value), maxHoras: Number(i.maxH.value),
-          proibidos: lerHoras(i.proib.value), turnoMinimo: Number(i.tmin.value), maxRapidos: Number(i.rap.value)},
+          proibidos: lerHoras(i.proib.value), turnoMinimo: Number(i.tmin.value), maxRapidos: Number(i.rap.value), maxJuntos: Number(i.junt.value)},
+        sabado: {equipes: Number(i.neq.value), folga: {semana: i.fsab.value ? M.segunda(i.fsab.value) : c.sabado.folga.semana, equipe: i.feq.value}},
         nivel: {cortes: i.cortes.map((x) => Number(x.value)), minAtendimentos: Number(i.minAt.value), dias: Number(i.dias.value)},
         alertas: {atendimento: Number(i.alAt.value), espera: Number(i.alEs.value), critico: Number(i.alCr.value)}};
       if (cfg.alertas.critico <= cfg.alertas.espera) { P.toast('O alerta crítico precisa ser maior que o alerta de espera.', true); return; }
@@ -57,10 +60,19 @@
         el('div', {class: 'card'}, el('h2', {}, 'Regras do almoço'), el('p', {class: 'mut sm'}, 'Usadas para gerar e conferir a escala de almoço. A duração de 60 min ainda precisa ser confirmada.'),
           el('div', {class: 'form'}, campo('Duração (min)', i.dur), campo('Janela: primeiro horário', i.ini), campo('Janela: último horário', i.fim),
             campo('Sai no mínimo quantas horas depois de entrar', i.minH), campo('No máximo', i.maxH), campo('Nunca sair às', i.proib),
-            campo('Só tem almoço quem trabalha mais de (h)', i.tmin), campo('Máximo de rápidos (A/B) saindo juntos', i.rap))),
+            campo('Só tem almoço quem trabalha mais de (h)', i.tmin), campo('Máximo de rápidos (A/B) saindo juntos', i.rap),
+            campo('Máximo da mesa saindo juntos', i.junt, 'Quantas pessoas da mesa podem começar o almoço no mesmo horário.'))),
         el('div', {class: 'card'}, el('h2', {}, 'Níveis A a E'), el('p', {class: 'mut sm'}, 'Índice = TMA da pessoa ÷ TMA da equipe, sem senhas fictícias. Só a gestão vê. Velocidade não é qualidade: serve só para a escala.'),
           el('div', {class: 'form'}, campo('A até', i.cortes[0]), campo('B até', i.cortes[1]), campo('C até', i.cortes[2]), campo('D até (acima = E)', i.cortes[3]),
             campo('Mínimo de atendimentos para ter nível', i.minAt), campo('Dias considerados', i.dias)))),
+      el('div', {class: 'grid2'},
+        el('div', {class: 'card'}, el('h2', {}, 'Sábados por equipe'), el('p', {class: 'mut sm'}, 'O quadro é dividido em equipes e, a cada sábado, uma delas folga, em rodízio. Quem folga no sábado fica com um turno de semana sem sábado. A equipe de cada pessoa fica na tabela Equipe, abaixo.'),
+          el('div', {class: 'form'}, campo('Número de equipes', i.neq), campo('Sábado de referência', i.fsab), campo('Equipe que folgou nele', i.feq, 'Daí em diante, uma equipe por sábado: A, B, C, A...'))),
+        el('div', {class: 'card'}, el('h2', {}, 'Próximas folgas de sábado'), el('ul', {class: 'avisos'}, ...[0, 1, 2, 3, 4, 5].map((k) => {
+          const sem = M.somaDias(M.segunda(M.somaDias(P.hojeBA(), 1)), 7 * k), d = M.somaDias(sem, 5), l = M.equipeFolga(sem, c), EQ = M.equipesSabado(E.equipe, E.escalas, c);
+          const nomes = E.equipe.filter((p) => p.ativo !== false && EQ[p.id] && EQ[p.id].eq === l).map((p) => p.nome);
+          return el('li', {}, el('b', {class: 'num'}, d.slice(8, 10) + '/' + d.slice(5, 7)), el('span', {}, 'Equipe ' + l + (nomes.length ? ': ' + nomes.join(', ') : '')));
+        })))),
       el('div', {class: 'acts', style: 'justify-content:flex-end'}, padrao, salvar),
       cardEquipe());
   }
@@ -68,11 +80,15 @@
   function cardEquipe() {
     const nomesGestor = Array.from(new Set(E.agente.map((r) => r.Agente))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const dl = el('datalist', {id: 'dl-gestor'}, ...nomesGestor.map((n) => el('option', {value: n})));
+    const EQ = M.equipesSabado(E.equipe, E.escalas, E.cfg);
     const marca = () => { sujo = true; $('#eq-salvar').disabled = false; $('#eq-estado').textContent = 'Alterações não salvas'; };
     const linha = (p) => {
       const inp = (k, attrs) => { const n = el('input', Object.assign({class: 'in tin', value: p[k] || ''}, attrs || {})); n.oninput = () => { p[k] = n.value; marca(); }; return n; };
       const fn = el('select', {class: 'in tin'}, ...Object.keys(FUNC).map((k) => el('option', {value: k}, FUNC[k]))); fn.value = p.funcao || 'mesa';
       fn.onchange = () => { p.funcao = fn.value; marca(); };
+      const inf = EQ[p.id] && EQ[p.id].origem === 'historico' ? EQ[p.id].eq : '';
+      const sab = el('select', {class: 'in tin', style: 'min-width:92px', title: inf ? 'Sem escolha: vale a equipe ' + inf + ', pelo histórico das escalas.' : '', 'aria-label': 'Equipe do sábado'}, el('option', {value: ''}, inf ? inf + ' · hist.' : '—'), ...M.letrasEquipes(E.cfg).map((l) => el('option', {value: l}, l)));
+      sab.value = p.equipeSab || ''; sab.onchange = () => { p.equipeSab = sab.value; marca(); };
       const nov = el('input', {type: 'checkbox', 'aria-label': 'Novata'}); nov.checked = !!p.novata;
       const acomp = el('select', {class: 'in tin', 'aria-label': 'Quem acompanha'}, el('option', {value: ''}, '—'), ...rasc.filter((x) => x.id !== p.id && !x.novata).map((x) => el('option', {value: x.id}, x.nome)));
       acomp.value = p.acompanha || ''; acomp.disabled = !p.novata;
@@ -87,7 +103,7 @@
       const del = el('button', {class: 'btn sm bad', title: 'Remover da equipe'}, '✕');
       del.onclick = async () => { if (await P.confirmar('Remover ' + (p.nome || 'esta pessoa') + '?', el('p', {}, 'Some da equipe e das próximas escalas. As escalas antigas continuam como estão. Para afastamento temporário, use Férias ou desligue Ativo.'), 'Remover')) { rasc = rasc.filter((x) => x !== p); marca(); desenharTabela(); } };
       return el('tr', {}, el('td', {}, inp('nome', {'aria-label': 'Nome', style: 'min-width:110px'})), el('td', {}, inp('gestor', {list: 'dl-gestor', placeholder: 'como aparece no gestor', 'aria-label': 'Nome no gestor', style: 'min-width:220px'})),
-        el('td', {}, fn), el('td', {style: 'text-align:center'}, nov), el('td', {}, acomp), el('td', {}, el('div', {style: 'display:flex;gap:4px'}, fde, fate)),
+        el('td', {}, fn), el('td', {}, sab), el('td', {style: 'text-align:center'}, nov), el('td', {}, acomp), el('td', {}, el('div', {style: 'display:flex;gap:4px'}, fde, fate)),
         el('td', {}, inp('obs', {placeholder: 'observação', 'aria-label': 'Observação'})), el('td', {}, at), el('td', {}, del));
     };
     const tb = el('tbody');
@@ -108,9 +124,9 @@
       catch (e) { salvar.disabled = false; if (e.codigo !== 'sessao') P.toast(e.message, true); }
     };
     return el('div', {class: 'card'}, el('div', {class: 'hd'}, el('div', {}, el('h2', {}, 'Equipe'),
-      el('div', {class: 'mut sm'}, '"Nome no gestor" liga a pessoa ao TMA e ao nível. Mesa troca com mesa; triagem com triagem. Novata não conta como lugar na mesa.')),
+      el('div', {class: 'mut sm'}, '"Nome no gestor" liga a pessoa ao TMA e ao nível. Sábado: a equipe da pessoa no rodízio de folgas (sem escolha, vale a que o histórico mostra). Novata não conta como lugar na mesa.')),
       el('div', {class: 'acts'}, el('span', {class: 'mut sm', id: 'eq-estado'}, sujo ? 'Alterações não salvas' : ''), add, salvar)),
-      dl, el('div', {class: 'twrap'}, el('table', {class: 'esc'}, el('thead', {}, el('tr', {}, ...['Nome', 'Nome no gestor', 'Função', 'Novata', 'Acompanhada por', 'Férias (de · até)', 'Obs.', 'Ativo', ''].map((t) => el('th', {}, t)))), tb)));
+      dl, el('div', {class: 'twrap'}, el('table', {class: 'esc'}, el('thead', {}, el('tr', {}, ...['Nome', 'Nome no gestor', 'Função', 'Sábado', 'Novata', 'Acompanhada por', 'Férias (de · até)', 'Obs.', 'Ativo', ''].map((t) => el('th', {}, t)))), tb)));
   }
 
   // Desenha ao entrar na aba; a atualização automática não apaga o que está sendo digitado.

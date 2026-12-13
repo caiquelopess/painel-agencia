@@ -69,6 +69,7 @@
   window.addEventListener('beforeunload', (ev) => { if (S.fila || S.salvando) { ev.preventDefault(); ev.returnValue = ''; } });
 
   /* ---------- ações ---------- */
+  function rotuloSab(sem) { const d = M.somaDias(sem, 5); return d.slice(8, 10) + '/' + d.slice(5, 7); }
   function anteriorA(sem) { return E.escalas.filter((e) => e.semana < sem).sort((a, b) => (a.semana < b.semana ? 1 : -1))[0] || null; }
 
   async function criar(modo) {
@@ -99,7 +100,7 @@
 
   async function publicar() {
     const pub = S.esc.status === 'publicada';
-    const erros = M.validar(S.esc, E.equipe, rank(), E.cfg).filter((v) => v.tipo === 'erro');
+    const erros = M.validar(S.esc, E.equipe, rank(), E.cfg, E.escalas).filter((v) => v.tipo === 'erro');
     if (!pub && erros.length && !await P.confirmar('Publicar com ' + erros.length + ' problema(s)?', el('ul', {}, ...erros.map((v) => el('li', {}, v.txt))), 'Publicar mesmo assim')) return;
     if (pub && !await P.confirmar('Voltar para rascunho?', el('p', {}, 'Quem tem acesso de visualizador deixa de ver esta semana até você publicar de novo.'), 'Voltar para rascunho')) return;
     S.esc.status = pub ? 'rascunho' : 'publicada';
@@ -146,11 +147,11 @@
       el('label', {class: 'fld'}, 'Quem pediu', sa), el('label', {class: 'fld'}, 'Troca com', sb), el('label', {class: 'fld'}, 'O que trocar', parte), el('label', {class: 'fld'}, 'Motivo (só a gestão vê)', motivo), prev);
     if (!await P.confirmar('Nova troca · semana ' + rotulo(S.semana), corpo, 'Fazer a troca')) return;
     const erro = M.podeTrocar(S.esc, E.equipe, sa.value, sb.value); if (erro) { P.toast(erro, true); return; }
-    const antes = M.validar(S.esc, E.equipe, rank(), E.cfg).filter((v) => v.tipo !== 'info').length;
+    const antes = M.validar(S.esc, E.equipe, rank(), E.cfg, E.escalas).filter((v) => v.tipo !== 'info').length;
     const nv = M.trocar(S.esc, sa.value, sb.value, parte.value);
     nv.trocas = (S.esc.trocas || []).concat([{id: Date.now().toString(36), em: new Date().toISOString(), por: E.user.usuario, a: sa.value, b: sb.value, parte: parte.value, motivo: motivo.value.trim()}]);
     S.esc = nv;
-    const depois = M.validar(S.esc, E.equipe, rank(), E.cfg).filter((v) => v.tipo !== 'info').length;
+    const depois = M.validar(S.esc, E.equipe, rank(), E.cfg, E.escalas).filter((v) => v.tipo !== 'info').length;
     mudou('Troca feita: ' + nomeDe(sa.value) + ' ⇄ ' + nomeDe(sb.value) + '.' + (depois > antes ? ' Atenção: surgiram avisos no almoço; veja abaixo ou gere o almoço de novo.' : ''));
   }
   function desfazer(t) {
@@ -178,18 +179,18 @@
       const ant = anteriorA(S.semana);
       box.replaceChildren(el('div', {class: 'card vazio-es'},
         el('h2', {}, g ? 'Ainda não há escala para esta semana' : 'A escala desta semana ainda não foi publicada'),
-        g ? el('p', {class: 'mut'}, ant ? 'O rodízio parte dos turnos da semana de ' + rotulo(ant.semana) + ': cada pessoa da mesa e da triagem troca de turno, equilibrando sábados e saídas tarde das últimas 4 semanas e espalhando os mais rápidos. Depois você ajusta à vontade.' : 'Crie em branco e preencha os turnos.') : el('p', {class: 'mut'}, 'Volte mais tarde ou fale com a gestão.'),
+        g ? el('p', {class: 'mut'}, ant ? 'O rodízio parte dos turnos da semana de ' + rotulo(ant.semana) + ': cada pessoa da mesa e da triagem troca de turno, com a equipe do sábado na folga certa, equilibrando saídas tarde das últimas 4 semanas e espalhando os mais rápidos. Depois você ajusta à vontade.' : 'Crie em branco e preencha os turnos.') : el('p', {class: 'mut'}, 'Volte mais tarde ou fale com a gestão.'),
         g ? el('div', {class: 'acts'}, ant ? el('button', {class: 'btn pri', onclick: () => criar('rodizio')}, 'Gerar pelo rodízio') : '', el('button', {class: 'btn', onclick: () => criar('branco')}, 'Criar em branco')) : ''));
       return;
     }
-    let avisos = M.validar(e, E.equipe, rk, E.cfg);
+    let avisos = M.validar(e, E.equipe, rk, E.cfg, E.escalas);
     // escala antiga importada das imagens: não tinha almoço nem a equipe de hoje, então esses avisos não ajudam
     if (e.importada) avisos = [{tipo: 'info', ids: [], txt: 'Escala antiga, importada da imagem do grupo: sem horários de almoço. Serve de histórico para o rodízio.'}]
       .concat(avisos.filter((v) => !/sem almoço|sem turno nesta semana/.test(v.txt)));
     const nErro = avisos.filter((v) => v.tipo === 'erro').length, nAv = avisos.filter((v) => v.tipo === 'aviso').length;
     const almocos = Object.keys(e.almoco || {}).length;
     $('#es-lead').textContent = (e.status === 'publicada' ? 'Escala publicada' : 'Rascunho') + ' · ' + Object.keys(e.turnos || {}).filter((id) => M.turno(e.turnos[id].u) || M.turno(e.turnos[id].s)).length + ' pessoas na escala, ' +
-      almocos + ' com almoço marcado. ' + (nErro + nAv ? (nErro ? nErro + ' problema(s) e ' : '') + nAv + ' aviso(s).' : 'Todas as regras atendidas.') + (e.por ? ' Última alteração: ' + e.por + '.' : '');
+      almocos + ' com almoço marcado. Sábado ' + rotuloSab(e.semana) + ': folga a equipe ' + M.equipeFolga(e.semana, E.cfg) + '. ' + (nErro + nAv ? (nErro ? nErro + ' problema(s) e ' : '') + nAv + ' aviso(s).' : 'Todas as regras atendidas.') + (e.por ? ' Última alteração: ' + e.por + '.' : '');
 
     const filhos = [];
     if (avisos.length) filhos.push(cardAvisos(avisos));
