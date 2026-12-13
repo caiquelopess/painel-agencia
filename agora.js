@@ -13,18 +13,15 @@
   function pessoasDoDia(dia) {
     const seg = Motor.segunda(dia), escala = (E.escalas || []).find((e) => e.semana === seg);
     if (!escala) return {escala: null, lista: []};
-    const sab = new Date(dia + 'T12:00:00Z').getUTCDay() === 6, campo = sab ? 's' : 'u';
-    const almoco = sab ? (escala.almocoSab || {}) : (escala.almoco || {}), dur = E.cfg.almoco.duracao;
-    const porNome = {};
+    const dur = E.cfg.almoco.duracao, porNome = {};
     ST.vivo.forEach((s) => { if (s.agente) porNome[Motor.norm(s.agente)] = s; });
     const lista = [];
-    (E.equipe || []).forEach((p) => {
-      if (p.ativo === false || Motor.deFerias(p, seg)) return;
-      const t = escala.turnos && escala.turnos[p.id] && Motor.turno(escala.turnos[p.id][campo]);
-      if (!t) return;
-      const a = Motor.min(almoco[p.id]);
+    // turno da semana, sem quem está de férias no dia, com os ajustes do dia por cima
+    Motor.turnosDoDia(escala, E.equipe, dia).forEach((x) => {
+      const t = Motor.turno(x.t); if (!t) return;
+      const a = Motor.min(x.al), p = x.p;
       const v = porNome[Motor.norm(p.gestor || '')] || porNome[Motor.norm(p.nome)];
-      lista.push({id: p.id, nome: p.nome, ini: t.ini, fim: t.fim, al: a == null ? null : a, alFim: a == null ? null : a + dur, vivo: v || null});
+      lista.push({id: p.id, nome: p.nome + (x.ajuste ? ' *' : ''), ini: t.ini, fim: t.fim, al: a == null ? null : a, alFim: a == null ? null : a + dur, vivo: v || null});
     });
     lista.sort((x, y) => x.ini - y.ini || x.fim - y.fim || (x.nome < y.nome ? -1 : 1));
     return {escala: escala, lista: lista};

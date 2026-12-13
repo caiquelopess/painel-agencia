@@ -199,6 +199,7 @@
     filhos.push(cardAlmoco(e));
     filhos.push(cardTabela(e, rk));
     if ((e.trocas || []).length || g) filhos.push(cardTrocas(e));
+    if (Object.keys(e.dias || {}).length || g) filhos.push(cardDias(e));
     if (e.obs || g) filhos.push(cardObs(e));
     box.replaceChildren(...filhos);
     filhos.forEach((c) => c._depois && c._depois());
@@ -395,6 +396,42 @@
         el('div', {class: 'mut sm'}, new Date(t.em).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bahia'}) + (t.por ? ' · ' + t.por : '') + (t.motivo ? ' · ' + t.motivo : '')),
         g && !t.desfeita ? el('button', {class: 'btn sm', onclick: () => desfazer(t)}, 'Desfazer') : '')))
         : el('p', {class: 'mut'}, 'Nenhuma troca nesta semana.'));
+  }
+
+  /* Ajustes por dia: alguém entra, sai ou muda de turno só em datas específicas (cobertura de férias, curso, consulta). */
+  function cardDias(e) {
+    const g = gestao(), DS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const datas = DS.map((n, k) => ({d: M.somaDias(e.semana, k), n: n}));
+    const rot = (d) => { const x = datas.find((y) => y.d === d); return (x ? x.n : '') + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7); };
+    const itens = [];
+    Object.keys(e.dias || {}).sort().forEach((d) => Object.keys(e.dias[d]).forEach((id) => itens.push({d: d, id: id, v: e.dias[d][id]})));
+    const tirar = (it) => { delete e.dias[it.d][it.id]; if (!Object.keys(e.dias[it.d]).length) delete e.dias[it.d]; mudou('Ajuste removido.'); };
+    const lista = itens.length ? el('ul', {class: 'trocas'}, ...itens.map((it) => el('li', {},
+      el('div', {}, el('b', {}, rot(it.d)), ' · ' + nomeDe(it.id) + ': ' + (M.turno(it.v.t) ? M.curto(it.v.t) + (it.v.a ? ', almoço ' + it.v.a : '') : 'não trabalha')),
+      g ? el('button', {class: 'btn sm', onclick: () => tirar(it)}, 'Remover') : '')))
+      : el('p', {class: 'mut'}, 'Nenhum ajuste. Use para quem cobre férias por alguns dias, curso, consulta ou folga avulsa.');
+    let form = '';
+    if (g) {
+      const fd = el('select', {class: 'in', 'aria-label': 'Dia'}, ...datas.map((x) => el('option', {value: x.d}, rot(x.d))));
+      const fp = el('select', {class: 'in', 'aria-label': 'Pessoa'}, ...E.equipe.filter((p) => p.ativo !== false).map((p) => el('option', {value: p.id}, p.nome)));
+      const ft = el('input', {class: 'in num', list: 'dl-turnos', placeholder: 'turno (vazio = não trabalha)', 'aria-label': 'Turno no dia'});
+      const fa = el('input', {class: 'in num', placeholder: 'almoço, ex. 14:30', 'aria-label': 'Almoço no dia', style: 'max-width:150px'});
+      const sug = () => { if (fa.value) return; const o = M.opcoesAlmoco(M.textoTurno(ft.value), E.cfg); if (o.length) fa.placeholder = 'almoço, ex. ' + M.hm(o[Math.floor(o.length / 2)]); };
+      ft.oninput = sug;
+      const add = el('button', {class: 'btn pri'}, 'Adicionar ajuste');
+      add.onclick = () => {
+        const t = ft.value.trim() ? M.textoTurno(ft.value) : '';
+        if (ft.value.trim() && !t) { P.toast('Turno inválido. Use, por exemplo, 11-20 ou 11:00-20:00.', true); return; }
+        let a = '';
+        if (t) { const m = M.min(fa.value.trim().length <= 2 && fa.value.trim() ? fa.value.trim() + ':00' : fa.value.trim()); if (fa.value.trim() && m == null) { P.toast('Almoço inválido. Use, por exemplo, 14:30.', true); return; }
+          a = m != null ? M.hm(m) : (M.opcoesAlmoco(t, E.cfg).length && M.precisaAlmoco(t, E.cfg) ? M.hm(M.opcoesAlmoco(t, E.cfg)[Math.floor(M.opcoesAlmoco(t, E.cfg).length / 2)]) : ''); }
+        e.dias = e.dias || {}; e.dias[fd.value] = e.dias[fd.value] || {}; e.dias[fd.value][fp.value] = {t: t, a: a};
+        mudou(nomeDe(fp.value) + ', ' + rot(fd.value) + ': ' + (t ? M.curto(t) + (a ? ', almoço ' + a : '') : 'não trabalha') + '.');
+      };
+      form = el('div', {class: 'acts', style: 'flex-wrap:wrap;margin-top:10px'}, fd, fp, ft, fa, add);
+    }
+    return el('div', {class: 'card'}, el('h2', {}, 'Ajustes por dia'),
+      el('div', {class: 'mut sm'}, 'Valem só na data escolhida e passam por cima do turno da semana. Quem está de férias num dia sai da escala daquele dia sozinho.'), lista, form);
   }
 
   function cardObs(e) {

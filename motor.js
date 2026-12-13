@@ -106,9 +106,34 @@
   }
 
   /* ---------- equipe ---------- */
+  /** Férias num dia específico. */
+  function emFerias(p, dia) { return (p.ferias || []).some((f) => f && f.de && f.ate && f.de <= dia && f.ate >= dia); }
+  /** De férias "na semana": 3 ou mais dias úteis (seg a sex) de férias. Quem sai ou volta no meio da semana
+   *  com menos dias fora continua na escala; os dias fora aparecem pelo emFerias e pelos ajustes por dia. */
   function deFerias(p, semana) {
-    const fim = somaDias(semana, 5);
-    return (p.ferias || []).some((f) => f && f.de && f.ate && f.de <= fim && f.ate >= semana);
+    let n = 0; for (let k = 0; k < 5; k++) if (emFerias(p, somaDias(semana, k))) n++;
+    return n >= 3;
+  }
+  /**
+   * Quem trabalha num dia: o turno da semana (ou do sábado), sem quem está de férias naquele dia,
+   * com os ajustes do dia por cima (escala.dias[AAAA-MM-DD][id] = {t: turno ou '' para não trabalhar, a: almoço}).
+   */
+  function turnosDoDia(escala, equipe, dia) {
+    if (!escala) return [];
+    const P = porId(equipe), sab = new Date(dia + 'T12:00:00Z').getUTCDay() === 6, campo = sab ? 's' : 'u';
+    const almoco = sab ? (escala.almocoSab || {}) : (escala.almoco || {}), out = {};
+    Object.keys(escala.turnos || {}).forEach((id) => {
+      const p = P[id], t = escala.turnos[id] && escala.turnos[id][campo];
+      if (!p || p.ativo === false || emFerias(p, dia) || !turno(t)) return;
+      out[id] = {id: id, p: p, t: textoTurno(t), al: almoco[id] || '', ajuste: false};
+    });
+    const aj = (escala.dias || {})[dia] || {};
+    Object.keys(aj).forEach((id) => {
+      if (!P[id]) return;
+      if (!turno(aj[id].t)) { delete out[id]; return; }
+      out[id] = {id: id, p: P[id], t: textoTurno(aj[id].t), al: aj[id].a || '', ajuste: true};
+    });
+    return Object.keys(out).map((id) => out[id]);
   }
   function ativos(equipe, semana) { return (equipe || []).filter((p) => p.ativo !== false && !deFerias(p, semana)); }
   function porId(equipe) { const o = {}; (equipe || []).forEach((p) => { o[p.id] = p; }); return o; }
@@ -310,6 +335,19 @@
       const s1 = min(al[tri[i].id]), s2 = min(al[tri[j].id]);
       if (Math.abs(s1 - s2) < a.duracao) out.push({tipo: 'aviso', ids: [tri[i].id, tri[j].id], txt: 'Triagem: ' + nome(tri[i].id) + ' e ' + nome(tri[j].id) + ' almoçam ao mesmo tempo.'});
     }
+    // Ajustes por dia e férias que começam ou terminam no meio da semana
+    const DS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], dd = (d) => DS[Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(escala.semana + 'T12:00:00Z')) / 864e5)] + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7);
+    Object.keys(escala.dias || {}).sort().forEach((d) => Object.keys(escala.dias[d]).forEach((id) => {
+      const v = escala.dias[d][id], p = P[id];
+      if (p && emFerias(p, d)) out.push({tipo: 'erro', ids: [id], txt: dd(d) + ': ' + nome(id) + ' está de férias, mas tem ajuste para trabalhar.'});
+      else out.push({tipo: 'info', ids: [id], txt: dd(d) + ': ' + nome(id) + (turno(v.t) ? ' trabalha ' + curto(v.t) + (v.a ? ', almoço ' + v.a : '') : ' não trabalha') + ' (ajuste do dia).'});
+    }));
+    (equipe || []).forEach((p) => {
+      const t = escala.turnos && escala.turnos[p.id];
+      if (!t || !turno(t.u) || deFerias(p, escala.semana)) return;
+      const fora = [0, 1, 2, 3, 4].map((k) => somaDias(escala.semana, k)).filter((d) => emFerias(p, d));
+      if (fora.length) out.push({tipo: 'info', ids: [p.id], txt: nome(p.id) + ' está de férias em ' + fora.map(dd).join(', ') + '; nesses dias não entra na escala.'});
+    });
     // Novata: fora do turno de quem acompanha, outro experiente precisa estar na mesa o tempo todo (seg a sex e sábado).
     [['u', ''], ['s', 'No sábado, ']].forEach(([campo, pre]) => {
       const gg = grupos(escala, equipe, escala.semana, campo), em = {};
@@ -480,12 +518,25 @@
       linhas.push('', '*Almoço (segunda a sexta)*');
       ks.forEach((k) => linhas.push(k + ' — ' + al[k].map(nome).join(', ')));
     }
+    const DS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], dias = Object.keys(escala.dias || {}).sort();
+    if (dias.length) {
+      linhas.push('', '*Ajustes por dia*');
+      dias.forEach((d) => Object.keys(escala.dias[d]).forEach((id) => {
+        const v = escala.dias[d][id], k = Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(escala.semana + 'T12:00:00Z')) / 864e5);
+        linhas.push(DS[k] + ' ' + dm(d) + ' — ' + nome(id) + ': ' + (turno(v.t) ? curto(v.t) + (v.a ? ', almoço ' + v.a : '') : 'não trabalha'));
+      }));
+    }
+    (equipe || []).forEach((p) => {
+      const t = escala.turnos && escala.turnos[p.id]; if (!t || !turno(t.u) || deFerias(p, escala.semana)) return;
+      const fora = [0, 1, 2, 3, 4].map((k) => somaDias(escala.semana, k)).filter((d) => emFerias(p, d));
+      if (fora.length) linhas.push(p.nome + ': de férias até ' + dm(fora[fora.length - 1]) + (fora[0] > escala.semana ? '' : ', entra ' + DS[fora.length].toLowerCase()) + '.');
+    });
     (equipe || []).forEach((p) => { if (p.obs && escala.turnos && escala.turnos[p.id] && turno(escala.turnos[p.id].u) && p.funcao === 'estagio') linhas.push(p.nome + ': ' + p.obs); });
     return linhas.join('\n');
   }
 
   return {PADRAO: PADRAO, config: config, min: min, hm: hm, turno: turno, textoTurno: textoTurno, curto: curto, somaDias: somaDias, segunda: segunda,
-    deFerias: deFerias, ativos: ativos, porId: porId, norm: norm, ranking: ranking, rapido: rapido, precisaAlmoco: precisaAlmoco, opcoesAlmoco: opcoesAlmoco,
+    deFerias: deFerias, emFerias: emFerias, turnosDoDia: turnosDoDia, ativos: ativos, porId: porId, norm: norm, ranking: ranking, rapido: rapido, precisaAlmoco: precisaAlmoco, opcoesAlmoco: opcoesAlmoco,
     cobertura: cobertura, gerarAlmoco: gerarAlmoco, coberturaNovatas: coberturaNovatas, validar: validar, carga: carga, historico: historico,
     gerarTrabalho: gerarTrabalho, podeTrocar: podeTrocar, trocar: trocar, textoGrupo: textoGrupo, FAIXAS: FAIXAS.map(hm), equipeFolga: equipeFolga, equipesSabado: equipesSabado, letrasEquipes: letrasEquipes};
 });
