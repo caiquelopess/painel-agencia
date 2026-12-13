@@ -357,11 +357,11 @@
     cardsKpi($('#kpis'), KPIS(), m, E.periodo === 'todos' ? null : mA, dias, a);
     const nomes = {senhas: 'Senhas por dia', espera: 'TME por dia (min)', tempo: 'TMA por dia (min)', pct: '% que esperou mais de 10 min', aval: '% de pesquisas avaliadas no dia'};
     const metaL = {espera: E.cfg.metaTME, tempo: E.cfg.metaTMA}[E.metrica];
-    $('#t-sub').textContent = nomes[E.metrica] + ' · ' + dias.length + ' dias' + (metaL ? ' · meta ' + f1.format(metaL) + ' min' : '');
+    $('#t-sub').textContent = nomes[E.metrica] + ' · ' + dias.length + ' dias' + (dias.some((d) => diaSem(d.data) === 6) ? ' · círculos: sábados' : '') + (metaL ? ' · meta ' + f1.format(metaL) + ' min' : '');
     linha($('#c-trend'), dias, E.metrica, a, metaL);
     const doTipo = rows.filter((r) => tipoDia(r.Data) === E.dias), nD = new Set(doTipo.map((r) => r.Data)).size;
     const fx = porFaixa(doTipo, nD);
-    $('#leg-picos').textContent = 'Em laranja, os picos (' + picos().join(', ') + ').';
+    $('#leg-picos').textContent = 'Faixas sombreadas: picos (' + picos().join(', ') + ').';
     barras($('#c-mov'), fx, 'senhas', {un: 'senhas por dia', fmt: (v) => f1.format(v), a: a});
     barras($('#c-esp'), fx, 'espera', {un: 'min de espera (TME)', fmt: (v) => f1.format(v), a: a, limite: E.cfg.metaTME, limiteTxt: 'meta ' + f1.format(E.cfg.metaTME) + ' min'});
   }
@@ -373,15 +373,15 @@
     const base = E.faixa.filter((r) => r.Data !== dia && r.Data >= somaDias(dia, -60) && !feriado(r.Data) && okFict(r.Fict) && tipoDia(r.Data) === tipoDia(dia));
     const nB = new Set(base.map((r) => r.Data)).size, ref = porFaixa(base, nB);
     $('#h-lead').textContent = (dia === hj ? 'Hoje, ' : 'Ainda sem senhas hoje. Último dia com dados: ') + DIAS[diaSem(dia)].toLowerCase() + ' ' + dataBR(dia) +
-      (m.senhas ? ': ' + f0.format(m.senhas) + ' senhas até agora, TME de ' + f1.format(m.espera) + ' min e TMA de ' + f1.format(m.tempo) + ' min.' : '.') +
+      (m.senhas ? ': ' + f0.format(m.senhas) + (dia === hj ? ' senhas até agora' : ' senhas') + ', TME de ' + f1.format(m.espera) + ' min e TMA de ' + f1.format(m.tempo) + ' min.' : '.') +
       (E.geradoEm ? ' Dados do gestor das ' + hora(new Date(E.geradoEm)) + '.' : '');
     const refTot = d3.sum(ref.filter((r) => rows.some((x) => x.Faixa === r.faixa)), (r) => r.senhas);
     cardsKpi($('#kpis-h'), [
-      {k: 'senhas', l: 'senhas até agora', fmt: (v) => f0.format(v), melhor: 0, sub: refTot ? 'média nas mesmas faixas: ' + f0.format(refTot) : ''},
+      {k: 'senhas', l: dia === hj ? 'senhas até agora' : 'senhas no dia', fmt: (v) => f0.format(v), melhor: 0, sub: refTot ? 'média nas mesmas faixas: ' + f0.format(refTot) : ''},
       {k: 'espera', l: 'TME (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTME},
       {k: 'tempo', l: 'TMA (min)', fmt: (v) => f1.format(v), melhor: -1, meta: E.cfg.metaTMA},
       {k: 'pct', l: 'esperaram mais de 10 min', fmt: fp, melhor: -1},
-      {k: 'aval', l: 'pesquisas avaliadas até agora', fmt: fpc, melhor: 1, sub2: (x) => (isFinite(x.otimo) ? fp(x.otimo) + ' das avaliadas: Ótimo' : '')},
+      {k: 'aval', l: dia === hj ? 'pesquisas avaliadas até agora' : 'pesquisas avaliadas no dia', fmt: fpc, melhor: 1, sub2: (x) => (isFinite(x.otimo) ? fp(x.otimo) + ' das avaliadas: Ótimo' : '')},
     ], m, null, null, a);
     window.Agora.linha($('#c-hoje'), {dia: dia, faixas: porFaixa(rows, 1), ref: ref});
     if (VIEWS.aovivo) VIEWS.aovivo();
@@ -462,8 +462,8 @@
     };
     const linhaAt = (r, lojaRow) => {
       const meta = E.cfg.metaTMA, ok = isFinite(r.t) && r.t <= meta;
-      const barra = el('b'); barra.style.width = '0%'; barra.style.background = isFinite(r.pa) && r.pa >= (loja.pa || 0) ? 'var(--ok)' : 'var(--c2)';
-      requestAnimationFrame(() => { barra.style.width = (isFinite(r.pa) ? r.pa : 0) + '%'; });
+      const barra = el('b'); barra.style.background = isFinite(r.pa) && r.pa >= (loja.pa || 0) ? 'var(--ok)' : 'var(--c2)';
+      requestAnimationFrame(() => { barra.style.transform = 'scaleX(' + (isFinite(r.pa) ? r.pa / 100 : 0) + ')'; });
       return el('tr', {class: lojaRow ? 'loja' : ''},
         el('td', {title: r.completo || ''}, lojaRow ? el('b', {}, 'Loja') : r.nome),
         el('td', {class: 'n num'}, f0.format(r.tot), el('span', {class: 'mut'}, ' / ' + f0.format(r.fic))),
@@ -486,7 +486,7 @@
   function barras(box, rows, campo, o) {
     if (!rows.length) { vazio(box, 'Sem dados para este recorte.'); return; }
     box.replaceChildren();
-    const w = Math.max(280, box.clientWidth), h = 240, m = {t: 18, r: 8, b: 26, l: 34};
+    const w = Math.max(280, box.clientWidth), h = 240, m = {t: 24, r: 8, b: 26, l: 34};
     const dom = rows.map((r) => r.faixa).concat((o.ref || []).map((r) => r.faixa)).filter((v, i, a) => a.indexOf(v) === i).sort();
     const x = d3.scaleBand().domain(dom).range([m.l, w - m.r]).padding(0.18);
     const ymax = d3.max(rows.concat(o.ref || []), (r) => r[campo]) || 1;
@@ -494,16 +494,20 @@
     const svg = d3.select(box).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('height', h).attr('role', 'img').attr('aria-label', 'Barras por meia hora: ' + o.un);
     svg.append('g').attr('transform', 'translate(' + m.l + ',0)').call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r)))
       .call((g) => { g.select('.domain').remove(); g.selectAll('line').style('stroke', 'var(--grid)'); });
-    if (o.limite) {
-      svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(o.limite)).attr('y2', y(o.limite)).style('stroke', 'var(--bad)').style('stroke-dasharray', '4 4');
-      svg.append('text').attr('x', w - m.r).attr('y', y(o.limite) - 4).attr('text-anchor', 'end').style('fill', 'var(--bad)').text(o.limiteTxt || o.limite + ' min');
-    }
     const pico = (f) => picos().indexOf(f) >= 0;
+    svg.append('g').selectAll('rect').data(dom.filter(pico)).join('rect').attr('x', (f) => x(f) - x.step() * x.paddingInner() / 2).attr('width', x.step())
+      .attr('y', m.t).attr('height', h - m.t - m.b).attr('rx', 4).style('fill', 'var(--fg)').style('opacity', 0.1);
     const bars = svg.append('g').selectAll('rect').data(rows).join('rect')
       .attr('x', (r) => x(r.faixa)).attr('width', x.bandwidth()).attr('rx', Math.min(4, x.bandwidth() / 3))
-      .style('fill', (r) => (o.limite && r[campo] > o.limite ? 'var(--warn)' : pico(r.faixa) ? 'var(--c2)' : 'var(--c1)'))
+      .style('fill', (r) => (o.limite && r[campo] > o.limite ? 'var(--warn)' : 'var(--c1)'))
       .attr('y', o.a ? y(0) : (r) => y(r[campo])).attr('height', o.a ? 0 : (r) => y(0) - y(r[campo]));
-    if (o.a) bars.transition().duration(550).delay((r, i) => i * 14).ease(d3.easeCubicOut).attr('y', (r) => y(r[campo])).attr('height', (r) => y(0) - y(r[campo]));
+    if (o.a) bars.transition().duration(320).delay((r, i) => i * 6).ease(d3.easeCubicOut).attr('y', (r) => y(r[campo])).attr('height', (r) => y(0) - y(r[campo]));
+    if (o.limite) {
+      svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(o.limite)).attr('y2', y(o.limite)).style('stroke', 'var(--bad)').style('stroke-dasharray', '4 4');
+      // rótulo da meta acima do gráfico, à direita, como legenda (não briga com as barras)
+      svg.append('line').attr('x1', w - m.r - 112).attr('x2', w - m.r - 92).attr('y1', 7).attr('y2', 7).style('stroke', 'var(--bad)').style('stroke-dasharray', '4 4');
+      svg.append('text').attr('x', w - m.r).attr('y', 11).attr('text-anchor', 'end').style('fill', 'var(--bad)').style('font-weight', 600).text(o.limiteTxt || o.limite + ' min');
+    }
     if (o.ref && o.ref.length) {
       const ln = d3.line().x((r) => x(r.faixa) + x.bandwidth() / 2).y((r) => y(r[campo]));
       const p = svg.append('path').datum(o.ref).attr('d', ln).style('fill', 'none').style('stroke', 'var(--fg)').style('stroke-width', 2).style('opacity', 0.55).style('stroke-dasharray', '5 4');
@@ -554,7 +558,7 @@
     const passo = Math.ceil(dias.length / Math.max(2, Math.floor((w - m.l) / 56)));
     svg.selectAll('.t').data(dias.filter((d, i) => i % passo === 0)).join('text').attr('x', (d) => x(d.data)).attr('y', h - 7).attr('text-anchor', 'middle').text((d) => dataBR(d.data));
     const sab = dias.filter((d) => diaSem(d.data) === 6);
-    svg.selectAll('.sb').data(sab).join('circle').attr('cx', (d) => x(d.data)).attr('cy', (d) => y(d[campo])).attr('r', 3).style('fill', 'var(--c2)');
+    svg.selectAll('.sb').data(sab).join('circle').attr('cx', (d) => x(d.data)).attr('cy', (d) => y(d[campo])).attr('r', 3.5).style('fill', 'var(--panel)').style('stroke', 'var(--fg)').style('stroke-width', 1.5);
     const foco = svg.append('g').style('display', 'none');
     foco.append('line').attr('y1', m.t).attr('y2', h - m.b).style('stroke', 'var(--mut)').style('stroke-dasharray', '3 3');
     const pt = foco.append('circle').attr('r', 5).style('fill', 'var(--panel)').style('stroke', 'var(--c1)').style('stroke-width', 2.5);
@@ -604,8 +608,9 @@
 
   function toast(msg, ruim) {
     const t = el('div', {class: 'toast' + (ruim ? ' bad' : ''), role: ruim ? 'alert' : 'status'}, msg);
-    $('#toasts').appendChild(t);
-    setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, ruim ? 5000 : 2600);
+    const box = $('#toasts'); box.appendChild(t);
+    while (box.children.length > 3) box.firstElementChild.remove();
+    setTimeout(() => { t.classList.add('sai'); setTimeout(() => t.remove(), 200); }, ruim ? 5000 : 2600);
   }
 
   function confirmar(titulo, conteudo, rotuloOk) {

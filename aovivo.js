@@ -46,7 +46,8 @@
   function avisar(chave, titulo, corpo, critico) {
     if (ST.vistos.has(chave)) return;
     ST.vistos.add(chave); gravarVistos();
-    P.toast(titulo + ' · ' + corpo, critico);
+    const naTela = P.E && P.E.view === 'hoje' && document.visibilityState === 'visible';
+    if (!naTela) P.toast(titulo + ' · ' + corpo, critico);
     if (ST.som) bipe(critico);
     if ('Notification' in window && Notification.permission === 'granted') {
       try {
