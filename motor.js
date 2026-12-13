@@ -252,6 +252,25 @@
       const s1 = min(al[tri[i].id]), s2 = min(al[tri[j].id]);
       if (Math.abs(s1 - s2) < a.duracao) out.push({tipo: 'aviso', ids: [tri[i].id, tri[j].id], txt: 'Triagem: ' + nome(tri[i].id) + ' e ' + nome(tri[j].id) + ' almoçam ao mesmo tempo.'});
     }
+    // Novata: fora do turno de quem acompanha, outro experiente precisa estar na mesa o tempo todo (seg a sex e sábado).
+    [['u', ''], ['s', 'No sábado, ']].forEach(([campo, pre]) => {
+      const gg = grupos(escala, equipe, escala.semana, campo), em = {};
+      gg.todos.forEach((x) => { em[x.id] = x; });
+      gg.mesa.filter((x) => x.p.novata && x.p.acompanha).forEach((nv) => {
+        const m = em[nv.p.acompanha], nm = nome(nv.p.acompanha), gaps = [];
+        if (!m) gaps.push([nv.tr.ini, nv.tr.fim]);
+        else {
+          if (nv.tr.ini < m.tr.ini) gaps.push([nv.tr.ini, Math.min(m.tr.ini, nv.tr.fim)]);
+          if (nv.tr.fim > m.tr.fim) gaps.push([Math.max(m.tr.fim, nv.tr.ini), nv.tr.fim]);
+        }
+        gaps.forEach(([a, b]) => {
+          const quem = gg.mesa.filter((x) => x.id !== nv.id && x.id !== nv.p.acompanha && !x.p.novata && x.tr.ini <= a && x.tr.fim >= b);
+          const txt = pre + nome(nv.id) + ' fica sem ' + nm + ' das ' + hm(a) + ' às ' + hm(b);
+          out.push(quem.length ? {tipo: 'info', ids: [nv.id], txt: txt + '; acompanha quem estiver na mesa.'}
+            : {tipo: 'aviso', ids: [nv.id], txt: txt + ' e nenhum experiente fica o período todo.'});
+        });
+      });
+    });
     coberturaNovatas(escala, equipe, rank, cfg).forEach((c) => {
       out.push(c.cobre ? {tipo: 'info', ids: [c.novata, c.cobre], txt: 'Às ' + c.inicio + ' (' + nome(c.mentor) + ' no almoço), ' + nome(c.novata) + ' fica com ' + nome(c.cobre) + '.'}
         : {tipo: 'aviso', ids: [c.novata], txt: 'Às ' + c.inicio + ' ninguém experiente fica livre para acompanhar ' + nome(c.novata) + '.'});
