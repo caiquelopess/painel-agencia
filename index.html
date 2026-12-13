@@ -275,7 +275,30 @@ table.esc th:nth-child(2),table.esc td:nth-child(2){position:sticky;left:0;z-ind
   #a-tb td .ib{min-width:0;width:100%}
   #a-busca{max-width:none!important;width:100%}
   .tin,select.tin{min-height:40px}.btn.sm{min-height:40px}input.tin.num{min-width:132px}
+  /* Escala de trabalho e Equipe em cartões */
+  table.esc,table.esc tbody{display:block;width:100%}
+  table.esc thead{display:none}
+  table.esc tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:14px 12px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;position:relative;background:var(--panel2)}
+  table.esc td{display:block;border:0;padding:0!important;white-space:normal;position:static!important;background:none!important;text-align:left!important;min-width:0}
+  table.esc td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);margin-bottom:4px}
+  table.esc td .tin,table.esc td input,table.esc td select{width:100%!important;min-width:0!important}
+  table.esc td:empty{display:none}
+  /* escala: nome no topo, 📌 e ⇄ no canto */
+  table.esc td[data-l="Pessoa"]{grid-column:1/-1;font-size:16px;font-weight:600;padding-right:96px!important}
+  table.esc td[data-l="Pessoa"]::before,table.esc td[data-l="📌"]::before{display:none!important}
+  table.esc td[data-l="📌"]{position:absolute!important;top:10px;right:56px}
+  table.esc td[data-l="Pessoa"]~td[data-l=""]:last-child{position:absolute!important;top:8px;right:10px}
+  table.esc td[data-l="Função"]{grid-column:1/-1;margin-top:-8px}
+  table.esc td[data-l="Função"]::before{display:none!important}
+  table.esc td[data-l="Novata"] input{margin:6px 0 0}
+  /* equipe: nome e nome no gestor inteiros; ✕ no canto */
+  table.esc td[data-l="Nome"]{padding-right:52px!important}
+  table.esc td[data-l="Nome"],table.esc td[data-l="Nome no gestor"],table.esc td[data-l^="Férias"],table.esc td[data-l="Obs."]{grid-column:1/-1}
+  table.esc td[data-l="Nome"]~td[data-l=""]:last-child{position:absolute!important;top:10px;right:10px}
+  table.esc td[data-l="Novata"]{text-align:left!important}
+  table.esc tr.fer{opacity:.75}
 }
+.sw{background:color-mix(in srgb,var(--mut) 45%,transparent)}
 /* Filtros em modal */
 .fbtn{gap:8px;min-height:40px}.fcnt{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--c1);color:var(--on);font-size:12px;font-weight:700;display:inline-grid;place-items:center}
 .fresumo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}

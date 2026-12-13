@@ -691,6 +691,16 @@
   function svgEl(tag, attrs) { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach((k) => n.setAttribute(k, attrs[k])); return n; }
 
   /* ================= ponte para escalas.js e ajustes.js ================= */
+  /* Tabelas editáveis (escala, equipe) viram cartões no celular: cada célula recebe o rótulo da sua coluna. */
+  function rotularTabelas() {
+    $$('table.esc').forEach((t) => {
+      const cab = $$('thead th', t).map((th) => (th.dataset.l != null ? th.dataset.l : th.textContent.trim()));
+      $$('tbody tr', t).forEach((tr) => Array.from(tr.children).forEach((td, i) => { if (td.dataset.l == null) td.dataset.l = cab[i] || ''; }));
+    });
+  }
+  let rotTimer = 0;
+  new MutationObserver(() => { cancelAnimationFrame(rotTimer); rotTimer = requestAnimationFrame(rotularTabelas); }).observe($('#main'), {childList: true, subtree: true});
+
   window.Painel = {E: E, C: C, VIEWS: VIEWS, api: api, el: el, svgEl: svgEl, toast: toast, confirmar: confirmar, dica: dica, semDica: semDica, $: $, $$: $$,
     f0: f0, f1: f1, dataBR: dataBR, diaSem: diaSem, somaDias: somaDias, hojeBA: hojeBA, hora: hora, vazio: vazio, render: render, aplicar: aplicar,
     rankAtual: rankAtual, feriado: feriado, ultimoDia: ultimoDia, carregar: carregar, RM: RM};
