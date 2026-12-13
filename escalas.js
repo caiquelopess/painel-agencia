@@ -174,6 +174,7 @@
     $('#es-imp').hidden = !e;
     estado(S.estado);
     if (!e) {
+      $('#es-lead').textContent = '';
       const ant = anteriorA(S.semana);
       box.replaceChildren(el('div', {class: 'card vazio-es'},
         el('h2', {}, g ? 'Ainda não há escala para esta semana' : 'A escala desta semana ainda não foi publicada'),
@@ -181,7 +182,10 @@
         g ? el('div', {class: 'acts'}, ant ? el('button', {class: 'btn pri', onclick: () => criar('rodizio')}, 'Gerar pelo rodízio') : '', el('button', {class: 'btn', onclick: () => criar('branco')}, 'Criar em branco')) : ''));
       return;
     }
-    const avisos = M.validar(e, E.equipe, rk, E.cfg);
+    let avisos = M.validar(e, E.equipe, rk, E.cfg);
+    // escala antiga importada das imagens: não tinha almoço nem a equipe de hoje, então esses avisos não ajudam
+    if (e.importada) avisos = [{tipo: 'info', ids: [], txt: 'Escala antiga, importada da imagem do grupo: sem horários de almoço. Serve de histórico para o rodízio.'}]
+      .concat(avisos.filter((v) => !/sem almoço|sem turno nesta semana/.test(v.txt)));
     const nErro = avisos.filter((v) => v.tipo === 'erro').length, nAv = avisos.filter((v) => v.tipo === 'aviso').length;
     const almocos = Object.keys(e.almoco || {}).length;
     $('#es-lead').textContent = (e.status === 'publicada' ? 'Escala publicada' : 'Rascunho') + ' · ' + Object.keys(e.turnos || {}).filter((id) => M.turno(e.turnos[id].u) || M.turno(e.turnos[id].s)).length + ' pessoas na escala, ' +
