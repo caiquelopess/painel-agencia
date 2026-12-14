@@ -141,6 +141,7 @@
       const n = nivelEspera(s.m), marca = n === 'crit' || n === 'quase' ? '⚠' : n === 'alerta' ? '!' : '';
       return el('li', {class: 'fchip ' + n, title: (s.servico ? s.servico + ' · ' : '') + (s.chegada ? 'chegou ' + s.chegada : '')},
         marca ? el('span', {'aria-hidden': 'true'}, marca) : '', el('b', {class: 'num'}, s.senha || '—'), el('span', {class: 'q num'}, fmt(s.m)),
+        s.ficticia ? el('span', {class: 'q', title: 'Senha fictícia (nome do cliente com apóstrofo)'}, 'fict.') : '',
         marca ? el('span', {class: 'sr'}, n === 'alerta' ? ' passou de ' + a.espera + ' min' : ' perto do limite') : '');
     };
     const maxA = atd.length ? atd[0].m : null;
@@ -154,7 +155,7 @@
     mesas.replaceChildren(...(atd.length ? atd.map((s) => {
       const al = nivelAtend(s.m) === 'alerta', p = Math.max(0, Math.min(100, (s.m || 0) / (a.atendimento * 1.5) * 100));
       return el('div', {class: 'mesa' + (al ? ' alerta' : '')},
-        el('span', {}, s.agente || 'Guichê ' + (s.guiche || '?'), el('span', {class: 's'}, (s.guiche ? ' · guichê ' + s.guiche : '') + (s.senha ? ' · ' + s.senha : ''))),
+        el('span', {}, s.agente || 'Guichê ' + (s.guiche || '?'), el('span', {class: 's'}, (s.guiche ? ' · guichê ' + s.guiche : '') + (s.senha ? ' · ' + s.senha : '') + (s.ficticia ? ' · fictícia' : ''))),
         el('span', {class: 't num'}, (al ? '! ' : '') + fmt(s.m)), el('span', {class: 'b', 'aria-hidden': 'true'}, el('i', {style: 'width:' + p.toFixed(1) + '%'})));
     }) : [el('p', {class: 'mut sm'}, 'Ninguém em atendimento.')]));
     if (window.Agora && Date.now() - ultLinha > 20000) { ultLinha = Date.now(); window.Agora.vivo(atd); }
