@@ -170,8 +170,8 @@
     const a = config(cfg).almoco, x = turno(t);
     if (!x) return [];
     const proib = a.proibidos.map(min), j0 = min(a.inicio), j1 = min(a.fim), out = [];
-    for (let s = x.ini + a.minHoras * 60; s <= x.ini + a.maxHoras * 60; s += 30) {
-      if (s % 30) continue;
+    // começa na primeira meia hora cheia depois do mínimo (entrada 10:36 + 3h = 13:36 -> 14:00)
+    for (let s = Math.ceil((x.ini + a.minHoras * 60) / 30) * 30; s <= x.ini + a.maxHoras * 60; s += 30) {
       if (s < j0 || s > j1 || proib.indexOf(s) >= 0 || s + a.duracao > x.fim) continue;
       out.push(s);
     }
