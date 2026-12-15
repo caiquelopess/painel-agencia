@@ -155,6 +155,11 @@
       const r = {n: t ? t.n : 0, tma: t && t.n ? t.s / t.n : 0, i: 1, nivel: ''};
       if (r.n && tmaEquipe) r.i = r.tma / tmaEquipe;
       if (r.n >= cfg.nivel.minAtendimentos) r.nivel = 'ABCDE'.charAt(cfg.nivel.cortes.filter((c) => r.i > c).length);
+      // Nível definido pelo gestor (Ajustes) vale sobre o calculado; sem histórico, a velocidade segue o nível.
+      if (/^[A-E]$/.test(p.nivelFixo || '')) {
+        r.nivel = p.nivelFixo; r.fixo = true;
+        if (r.n < cfg.nivel.minAtendimentos) r.i = {A: 0.85, B: 0.95, C: 1.05, D: 1.15, E: 1.25}[p.nivelFixo];
+      }
       out[p.id] = r;
     });
     return {porId: out, tmaEquipe: tmaEquipe, de: de, ate: ate};

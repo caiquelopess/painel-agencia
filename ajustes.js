@@ -94,6 +94,8 @@
       acomp.value = p.acompanha || ''; acomp.disabled = !p.novata;
       nov.onchange = () => { p.novata = nov.checked; acomp.disabled = !nov.checked; marca(); };
       acomp.onchange = () => { p.acompanha = acomp.value; marca(); };
+      const niv = el('select', {class: 'in tin', 'aria-label': 'Nível fixo', title: 'Vazio: o nível sai do TMA. Escolhido: vale este nível.'}, el('option', {value: ''}, 'auto'), ...'ABCDE'.split('').map((l) => el('option', {value: l}, l)));
+      niv.value = p.nivelFixo || ''; niv.onchange = () => { p.nivelFixo = niv.value; marca(); };
       const f = (p.ferias || [])[0] || {};
       const fde = el('input', {class: 'in tin num', type: 'date', value: f.de || '', 'aria-label': 'Férias: de'}), fate = el('input', {class: 'in tin num', type: 'date', value: f.ate || '', 'aria-label': 'Férias: até'});
       const fer = () => { p.ferias = fde.value && fate.value ? [{de: fde.value, ate: fate.value}] : []; marca(); };
@@ -103,7 +105,7 @@
       const del = el('button', {class: 'btn sm bad', title: 'Remover da equipe'}, '✕');
       del.onclick = async () => { if (await P.confirmar('Remover ' + (p.nome || 'esta pessoa') + '?', el('p', {}, 'Some da equipe e das próximas escalas. As escalas antigas continuam como estão. Para afastamento temporário, use Férias ou desligue Ativo.'), 'Remover')) { rasc = rasc.filter((x) => x !== p); marca(); desenharTabela(); } };
       return el('tr', {}, el('td', {}, inp('nome', {'aria-label': 'Nome', style: 'min-width:110px'})), el('td', {}, inp('gestor', {list: 'dl-gestor', placeholder: 'como aparece no gestor', 'aria-label': 'Nome no gestor', style: 'min-width:220px'})),
-        el('td', {}, fn), el('td', {}, sab), el('td', {style: 'text-align:center'}, nov), el('td', {}, acomp), el('td', {}, el('div', {style: 'display:flex;gap:4px'}, fde, fate)),
+        el('td', {}, fn), el('td', {}, sab), el('td', {style: 'text-align:center'}, nov), el('td', {}, acomp), el('td', {}, niv), el('td', {}, el('div', {style: 'display:flex;gap:4px'}, fde, fate)),
         el('td', {}, inp('obs', {placeholder: 'observação', 'aria-label': 'Observação'})), el('td', {}, at), el('td', {}, del));
     };
     const tb = el('tbody');
@@ -126,7 +128,7 @@
     return el('div', {class: 'card'}, el('div', {class: 'hd'}, el('div', {}, el('h2', {}, 'Equipe'),
       el('div', {class: 'mut sm'}, '"Nome no gestor" liga a pessoa ao TMA e ao nível. Sábado: a equipe da pessoa no rodízio de folgas (sem escolha, vale a que o histórico mostra). Novata não conta como lugar na mesa.')),
       el('div', {class: 'acts'}, el('span', {class: 'mut sm', id: 'eq-estado'}, sujo ? 'Alterações não salvas' : ''), add, salvar)),
-      dl, el('div', {class: 'twrap'}, el('table', {class: 'esc'}, el('thead', {}, el('tr', {}, ...['Nome', 'Nome no gestor', 'Função', 'Sábado', 'Novata', 'Acompanhada por', 'Férias (de · até)', 'Obs.', 'Ativo', ''].map((t) => el('th', {}, t)))), tb)));
+      dl, el('div', {class: 'twrap'}, el('table', {class: 'esc'}, el('thead', {}, el('tr', {}, ...['Nome', 'Nome no gestor', 'Função', 'Sábado', 'Novata', 'Acompanhada por', 'Nível', 'Férias (de · até)', 'Obs.', 'Ativo', ''].map((t) => el('th', {}, t)))), tb)));
   }
 
   // Desenha ao entrar na aba; a atualização automática não apaga o que está sendo digitado.
