@@ -466,7 +466,7 @@
       requestAnimationFrame(() => { barra.style.transform = 'scaleX(' + (isFinite(r.pa) ? r.pa / 100 : 0) + ')'; });
       return el('tr', {class: lojaRow ? 'loja' : ''},
         el('td', {title: r.completo || ''}, lojaRow ? el('b', {}, 'Loja') : r.nome),
-        el('td', {class: 'n num'}, f0.format(r.tot), el('span', {class: 'mut'}, ' / ' + f0.format(r.fic))),
+        el('td', {class: 'n num'}, f0.format(r.tot), el('span', {class: 'mut'}, ' / ', fantasma(f0.format(r.fic) + ' fictícias'), ' ' + f0.format(r.fic))),
         el('td', {class: 'n num'}, el('span', {class: 'pill ' + (isFinite(r.t) ? (ok ? 'ok' : 'bad') : ''), title: 'Meta: ' + f1.format(meta) + ' min'}, fmtT(r.t))),
         el('td', {class: 'n'}, lojaRow ? el('span', {class: 'mut sm'}, 'referência') : compara(r)),
         el('td', {class: 'n'}, lojaRow ? '' : r.nivel ? el('span', {class: 'nv nv-' + r.nivel}, r.nivel) : el('span', {class: 'mut sm', title: 'Menos de ' + E.cfg.nivel.minAtendimentos + ' atendimentos no período do ranking'}, 'sem nível')),
@@ -693,6 +693,15 @@
     for (let i = 2; i < arguments.length; i++) { const c = arguments[i]; if (c === '' || c == null) continue; n.append(c instanceof Node ? c : document.createTextNode(String(c))); }
     return n;
   }
+  /** Ícone de senha fictícia: fantasma em traço fino, herda a cor do texto. */
+  function fantasma(rotulo) {
+    const sp = document.createElement('span');
+    sp.className = 'ghost'; sp.setAttribute('role', 'img'); sp.setAttribute('aria-label', rotulo || 'fictícia'); sp.title = rotulo || 'Senha fictícia';
+    sp.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M3.5 13.5V7.2a4.5 4.5 0 0 1 9 0v6.3l-1.5-1.2-1.5 1.2-1.5-1.2-1.5 1.2-1.5-1.2z"/>' +
+      '<circle cx="6.4" cy="7.4" r=".75" fill="currentColor" stroke="none"/><circle cx="9.6" cy="7.4" r=".75" fill="currentColor" stroke="none"/></svg>';
+    return sp;
+  }
   function svgEl(tag, attrs) { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach((k) => n.setAttribute(k, attrs[k])); return n; }
 
   /* ================= ponte para escalas.js e ajustes.js ================= */
@@ -706,7 +715,7 @@
   let rotTimer = 0;
   new MutationObserver(() => { cancelAnimationFrame(rotTimer); rotTimer = requestAnimationFrame(rotularTabelas); }).observe($('#main'), {childList: true, subtree: true});
 
-  window.Painel = {E: E, C: C, VIEWS: VIEWS, api: api, el: el, svgEl: svgEl, toast: toast, confirmar: confirmar, dica: dica, semDica: semDica, $: $, $$: $$,
+  window.Painel = {E: E, C: C, VIEWS: VIEWS, api: api, el: el, svgEl: svgEl, fantasma: fantasma, toast: toast, confirmar: confirmar, dica: dica, semDica: semDica, $: $, $$: $$,
     f0: f0, f1: f1, dataBR: dataBR, diaSem: diaSem, somaDias: somaDias, hojeBA: hojeBA, hora: hora, vazio: vazio, render: render, aplicar: aplicar,
     rankAtual: rankAtual, feriado: feriado, ultimoDia: ultimoDia, carregar: carregar, RM: RM};
 
