@@ -194,6 +194,7 @@
 
     const filhos = [];
     if (avisos.length) filhos.push(cardAvisos(avisos));
+    filhos.push(cardQuadro(e));
     filhos.push(cardDia(e, rk, animar));
     filhos.push(cardCobertura(e, rk, animar));
     filhos.push(cardAlmoco(e));
@@ -203,6 +204,40 @@
     if (e.obs || g) filhos.push(cardObs(e));
     box.replaceChildren(...filhos);
     filhos.forEach((c) => c._depois && c._depois());
+  }
+
+  /* Quadro da semana: uma linha por pessoa, uma coluna por dia (igual à imagem enviada ao grupo). */
+  function cardQuadro(e) {
+    const NOMES = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const dias = NOMES.map((n, k) => { const d = M.somaDias(e.semana, k); return {d: d, r: n + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7), sab: k === 5, fer: P.feriado(d)}; });
+    const tur = dias.map((x) => { const o = {}; M.turnosDoDia(e, E.equipe, x.d).forEach((t) => { o[t.id] = t.t; }); return o; });
+    const grupos = [['mesa', 'Mesa'], ['triagem', 'Triagem'], ['estagio', 'Estágio']];
+    const curto = (t) => t.replace('-', '–').replace(/:00/g, 'h').replace(/^0/, '').replace(/–0/, '–');
+    const cls = (p, t) => (p.funcao === 'estagio' ? 'qt' : t.slice(0, 2) === '09' ? 'qa' : /20:00$/.test(t) ? 'qf' : 'qm');
+    const lin = [];
+    grupos.forEach(([f, rot]) => {
+      const ps = E.equipe.filter((p) => p.ativo !== false && (p.funcao || 'mesa') === f && (e.turnos[p.id] || tur.some((o) => o[p.id])));
+      if (!ps.length) return;
+      lin.push(el('tr', {class: 'qg'}, el('td', {colspan: String(dias.length + 1)}, rot)));
+      ps.forEach((p) => lin.push(el('tr', {'data-p': p.id}, el('th', {}, p.nome, p.equipeSab ? el('small', {}, ' equipe ' + p.equipeSab) : ''),
+        ...dias.map((x, j) => {
+          const t = tur[j][p.id];
+          const [c, txt] = x.fer ? ['qx', 'Feriado'] : M.emFerias(p, x.d) ? ['qv', 'Férias'] : t ? [cls(p, t), curto(t)] : ['qo', 'Folga'];
+          return el('td', {}, el('span', {class: 'qc ' + c}, txt));
+        }))));
+    });
+    const conta = (f, teste) => dias.map((x, j) => el('td', {}, x.fer ? '—' : String(E.equipe.filter((p) => p.ativo !== false && (p.funcao || 'mesa') === f && teste(p, x, j)).length)));
+    const trab = (p, x, j) => !!tur[j][p.id], folga = (p, x, j) => !tur[j][p.id] && !M.emFerias(p, x.d) && !!e.turnos[p.id];
+    const rodape = [['Na mesa', conta('mesa', trab)], ['Na triagem', conta('triagem', trab)], ['Folgas da mesa', conta('mesa', folga)], ['Folgas da triagem', conta('triagem', folga)]]
+      .map(([r, tds]) => el('tr', {}, el('th', {}, r), ...tds));
+    const baixo = dias.filter((x, j) => !x.sab && !x.fer && E.equipe.filter((p) => p.funcao !== 'estagio' && tur[j][p.id]).length < 12).map((x) => x.r);
+    return el('div', {class: 'card'}, el('div', {class: 'hd'}, el('div', {}, el('h2', {}, 'Quadro da semana'),
+      el('div', {class: 'mut sm'}, 'Loja: seg a sex 9h–20h, sáb 9h–18h. Mínimo de 12 (mesa + triagem) de segunda a sexta.' + (baixo.length ? ' Abaixo do mínimo: ' + baixo.join(', ') + '.' : '')))),
+      el('div', {class: 'twrap'}, el('table', {class: 'quadro'},
+        el('thead', {}, el('tr', {}, el('th', {}), ...dias.map((x) => el('th', {class: x.sab ? 'sab' : ''}, x.r)))),
+        el('tbody', {}, ...lin), el('tfoot', {}, ...rodape))),
+      el('div', {class: 'qleg'}, ...[['qa', 'Abertura 9h'], ['qf', 'Fechamento (até 20h)'], ['qm', 'Outro horário'], ['qt', 'Estágio'], ['qo', 'Folga'], ['qv', 'Férias'], ['qx', 'Feriado']]
+        .map(([c, t]) => el('span', {}, el('i', {class: 'qc ' + c}), t))));
   }
 
   function cardAvisos(avisos) {
