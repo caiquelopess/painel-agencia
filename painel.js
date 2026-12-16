@@ -1,4 +1,4 @@
-/* Painel da agência — sem dados embutidos: tudo vem do servidor (Apps Script) depois do login. */
+/* Painel da agência — sem dados embutidos: tudo vem do servidor depois do login. */
 (function () {
   'use strict';
   const C = Object.assign({PICOS: ['11:00', '11:30', '15:00'], EXCLUIR: [], ATUALIZAR_SEG: 30}, window.PAINEL || {});
@@ -40,7 +40,7 @@
     try { j = await r.json(); } catch (e) { throw new Error('Resposta inesperada do servidor.'); }
     if (!j.ok) {
       const antigo = /a[çc][ãa]o desconhecida/i.test(j.erro || '');
-      const x = new Error(antigo ? 'O servidor (Apps Script) está numa versão antiga e não conhece esta função. Atualize Coletor.gs, Api.gs e AoVivo.gs e crie uma Nova versão da implantação.' : (j.erro || 'Erro.'));
+      const x = new Error(antigo ? 'O servidor está numa versão antiga e não conhece esta função. Publique a versão nova do servidor.' : (j.erro || 'Erro.'));
       x.codigo = antigo ? 'versao' : j.codigo;
       if (j.codigo === 'sessao' && acao !== 'login') { sair(true); toast(j.erro, true); }
       throw x;
@@ -300,7 +300,7 @@
     if (VIEWS[E.view]) { VIEWS[E.view](animar && !RM, E.entrouEm); return; }
     if (!E.faixa.length && E.view !== 'acessos') {
       $$('.chart').forEach((c) => { if (!c.firstChild) c.classList.add('sk'); });
-      if (E.recebidoEm) $$('.chart').forEach((c) => { c.classList.remove('sk'); vazio(c, 'Ainda não há resumos. No Apps Script, rode atualizarResumos.'); });
+      if (E.recebidoEm) $$('.chart').forEach((c) => { c.classList.remove('sk'); vazio(c, 'Ainda não há atendimentos coletados. Use "Buscar do gestor agora".'); });
       return;
     }
     $$('.chart').forEach((c) => c.classList.remove('sk'));

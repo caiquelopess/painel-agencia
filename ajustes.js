@@ -74,7 +74,27 @@
           return el('li', {}, el('b', {class: 'num'}, d.slice(8, 10) + '/' + d.slice(5, 7)), el('span', {}, 'Equipe ' + l + (nomes.length ? ': ' + nomes.join(', ') : '')));
         })))),
       el('div', {class: 'acts', style: 'justify-content:flex-end'}, padrao, salvar),
-      cardEquipe());
+      cardEquipe(), cardExportar());
+  }
+
+  /** Extração completa (com CPF e nome do cliente) para auditoria: baixa um CSV que abre no Excel ou no Google Planilhas. */
+  function cardExportar() {
+    const hoje = P.hojeBA(), de = el('input', {class: 'in num', type: 'date', value: M.somaDias(hoje, -6)}), ate = el('input', {class: 'in num', type: 'date', value: hoje});
+    const b = el('button', {class: 'btn pri'}, 'Baixar planilha (CSV)');
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await P.api('exportar', {de: de.value, ate: ate.value});
+        const q = (v) => { const t = String(v == null ? '' : v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+        const csv = '﻿' + [r.cab].concat(r.linhas).map((l) => l.map(q).join(';')).join('\r\n');
+        const a = el('a', {href: URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'})), download: 'atendimentos_' + de.value + '_a_' + ate.value + '.csv'});
+        document.body.append(a); a.click(); a.remove();
+        P.toast(r.linhas.length + ' atendimentos baixados.');
+      } catch (e) { P.toast(e.message, true); } finally { b.disabled = false; }
+    };
+    return el('div', {class: 'card'}, el('div', {class: 'hd'}, el('div', {}, el('h2', {}, 'Atendimentos completos'),
+      el('div', {class: 'mut sm'}, 'Todas as colunas do gestor, com CPF e nome do cliente, para cobrar pendências e auditar. Até 3 meses por vez. Guarde o arquivo em local seguro.'))),
+      el('div', {class: 'row', style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:end'}, campo('De', de), campo('Até', ate), b));
   }
 
   function cardEquipe() {

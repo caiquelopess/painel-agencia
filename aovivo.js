@@ -123,7 +123,7 @@
     if (!d.configurado) {
       alarme.replaceChildren(); mesas.replaceChildren(el('p', {class: 'mut sm'}, 'Aparece quando o monitor for reconhecido.'));
       box.replaceChildren(el('h3', {style: 'margin:0 0 6px;font-size:15px'}, 'Ainda não reconheci o Monitor de agência'),
-        el('p', {class: 'mut', style: 'margin:0'}, 'O servidor abre o monitor do gestor, mas ainda não achou a lista de senhas. No Apps Script, rode testarMonitor com a loja aberta e mande o log.'));
+        el('p', {class: 'mut', style: 'margin:0'}, 'O servidor abre o monitor do gestor, mas ainda não achou a lista de senhas. Avise o gestor geral.'));
       return;
     }
     const esp = d.esperando.map((s) => Object.assign({}, s, {m: agoraMin(s)})).sort((x, y) => (y.m || 0) - (x.m || 0));
