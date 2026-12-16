@@ -32,12 +32,13 @@
   async function api(acao, extra) {
     if (!C.API_URL) throw new Error('Servidor não configurado.');
     let r;
+    const MV = window.Movimento; if (MV) MV.ocupado(1);
     try {
       r = await fetch(C.API_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
         body: JSON.stringify(Object.assign({acao: acao, token: E.token}, extra || {}))});
-    } catch (e) { const x = new Error('Sem conexão com o servidor.'); x.codigo = 'rede'; throw x; }
+    } catch (e) { if (MV) MV.ocupado(-1); const x = new Error('Sem conexão com o servidor.'); x.codigo = 'rede'; throw x; }
     let j;
-    try { j = await r.json(); } catch (e) { throw new Error('Resposta inesperada do servidor.'); }
+    try { j = await r.json(); } catch (e) { throw new Error('Resposta inesperada do servidor.'); } finally { if (MV) MV.ocupado(-1); }
     if (!j.ok) {
       const antigo = /a[çc][ãa]o desconhecida/i.test(j.erro || '');
       const x = new Error(antigo ? 'O servidor está numa versão antiga e não conhece esta função. Publique a versão nova do servidor.' : (j.erro || 'Erro.'));
@@ -171,7 +172,10 @@
     if (E.view !== tab.dataset.view) E.entrouEm = Date.now();
     E.view = tab.dataset.view;
     $$('.tab').forEach((t) => { t.setAttribute('aria-selected', String(t === tab)); t.tabIndex = t === tab ? 0 : -1; });
-    $$('.view').forEach((s) => { s.hidden = s.id !== 'view-' + E.view; });
+    const MV = window.Movimento, mudouAba = !inicial && $('#view-' + E.view) && $('#view-' + E.view).hidden;
+    const mostra = () => { $$('.view').forEach((s) => { s.hidden = s.id !== 'view-' + E.view; }); };
+    if (mudouAba && MV) MV.trocar(mostra); else mostra();
+    if (mudouAba && MV) MV.entrada($('#view-' + E.view));
     $('#filtros').hidden = ['acessos', 'escalas', 'ajustes'].indexOf(E.view) >= 0;
     $('#df-periodo').hidden = E.view === 'hoje';
     $('#fl-dias').hidden = E.view !== 'geral';
@@ -239,7 +243,7 @@
     const itens = [];
     if (E.view !== 'hoje') itens.push(rotuloPeriodo());
     if (E.view === 'geral') itens.push(E.dias === 'sabado' ? 'Sábados' : 'Seg a sex');
-    itens.push(E.fict === 'incluir' ? 'Com fictícias' : E.fict === 'excluir' ? 'Sem fictícias' : 'Só fictícias');
+    if (E.fict !== 'incluir') itens.push(E.fict === 'excluir' ? 'Base' : 'Extra');
     box.replaceChildren(...itens.map((t) => el('button', {type: 'button', onclick: abrirFiltros, title: 'Mudar filtros'}, t)));
     const n = (E.periodo !== PADRAO_F.periodo && E.view !== 'hoje' ? 1 : 0) + (E.fict !== PADRAO_F.fict ? 1 : 0) + (E.dias !== PADRAO_F.dias && E.view === 'geral' ? 1 : 0);
     $('#f-cnt').hidden = !n; $('#f-cnt').textContent = n;
@@ -277,7 +281,7 @@
     let s = 0, tS = 0, tN = 0, eS = 0, eN = 0, e10 = 0, av = 0, avN = 0, ot = 0;
     rows.forEach((r) => {
       s += r.Senhas; tS += r.TempoSoma; tN += r.TempoN; eS += r.EsperaSoma; eN += r.EsperaN; e10 += r.Espera10;
-      av += r.Avaliadas || 0; ot += r.Otimo || 0; avN += r.TempoN; // pesquisa segue o filtro de fictícias, como o resto
+      av += r.Avaliadas || 0; ot += r.Otimo || 0; avN += r.TempoN; // pesquisa segue o filtro de contagem, como o resto
     });
     return {senhas: s, tempo: tN ? tS / tN : 0, espera: eN ? eS / eN : 0, pct: eN ? 100 * e10 / eN : 0, n: eN, dias: new Set(rows.map((r) => r.Data)).size,
       aval: avN ? 100 * av / avN : NaN, otimo: av ? 100 * ot / av : NaN, avaliadas: av};
@@ -352,7 +356,7 @@
     const m = metricas(rows), mA = metricas(ant), dias = porDia(rows);
     $('#g-lead').textContent = m.senhas
       ? 'De ' + dataBR(j[0] < dias[0].data ? dias[0].data : j[0]) + ' a ' + dataBR(j[1]) + ': ' + f0.format(m.senhas) + ' senhas, TMA de ' + f1.format(m.tempo) +
-        ' min (meta ' + f1.format(E.cfg.metaTMA) + ') e TME de ' + f1.format(m.espera) + ' min (meta ' + f1.format(E.cfg.metaTME) + '). ' + fp(m.pct) + ' esperaram mais de 10 min.' + (E.fict !== 'incluir' ? (E.fict === 'so' ? ' (só senhas fictícias)' : ' (sem senhas fictícias)') : '')
+        ' min (meta ' + f1.format(E.cfg.metaTMA) + ') e TME de ' + f1.format(m.espera) + ' min (meta ' + f1.format(E.cfg.metaTME) + '). ' + fp(m.pct) + ' esperaram mais de 10 min.' 
       : 'Sem dados para este recorte.';
     cardsKpi($('#kpis'), KPIS(), m, E.periodo === 'todos' ? null : mA, dias, a);
     const nomes = {senhas: 'Senhas por dia', espera: 'TME por dia (min)', tempo: 'TMA por dia (min)', pct: '% que esperou mais de 10 min', aval: '% de pesquisas avaliadas no dia'};
@@ -440,13 +444,13 @@
       const o = acum(rs), p = porGestor[Motor.norm(nome)], r = p && rk.porId[p.id];
       return Object.assign(o, {nome: p ? p.nome : nome, completo: nome, i: loja.t ? o.t / loja.t : NaN, nivel: r ? r.nivel : ''});
     });
-    const cols = [{k: 'nome', l: 'Atendente'}, {k: 'tot', l: 'Atendimentos · total / fictícias', n: 1}, {k: 't', l: 'TMA (min)', n: 1},
+    const cols = [{k: 'nome', l: 'Atendente'}, {k: 'tot', l: 'Atendimentos', n: 1}, {k: 't', l: 'TMA (min)', n: 1},
       {k: 'i', l: 'Comparado à equipe', n: 1}, {k: 'nivel', l: 'Nível', n: 1}, {k: 'pa', l: 'Pesquisas avaliadas', n: 1}];
     $('#a-th').replaceChildren(...cols.map((c) => el('th', {class: c.n ? 'n' : '', 'aria-sort': E.ordem.k === c.k ? (E.ordem.d > 0 ? 'ascending' : 'descending') : 'none'},
       el('button', {onclick: () => { E.ordem = {k: c.k, d: E.ordem.k === c.k ? -E.ordem.d : (c.k === 'nome' || c.k === 'nivel' ? 1 : -1)}; atendentes(); }},
         c.l, E.ordem.k === c.k ? (E.ordem.d > 0 ? ' ↑' : ' ↓') : ''))));
-    $('#a-sub').textContent = 'TMA e pesquisas seguem o filtro de senhas fictícias (' + ({incluir: 'incluídas', excluir: 'excluídas', so: 'só elas'})[E.fict] + '). Pesquisa: avaliadas no próprio dia. ' +
-      'Nível A a E pelos últimos ' + E.cfg.nivel.dias + ' dias, sem fictícias.';
+    $('#a-sub').textContent = 'TMA e pesquisas seguem o filtro de contagem. Pesquisa: avaliadas no próprio dia. ' +
+      'Nível A a E pelos últimos ' + E.cfg.nivel.dias + ' dias.';
     const q = E.busca.trim().toLowerCase();
     const val = (r, k) => (typeof r[k] === 'number' && !isFinite(r[k]) ? -1 : k === 'nivel' ? (r.nivel || 'Z') : r[k]);
     lista = lista.filter((r) => !q || (r.nome + ' ' + r.completo).toLowerCase().indexOf(q) >= 0)
@@ -466,7 +470,7 @@
       requestAnimationFrame(() => { barra.style.transform = 'scaleX(' + (isFinite(r.pa) ? r.pa / 100 : 0) + ')'; });
       return el('tr', {class: lojaRow ? 'loja' : ''},
         el('td', {title: r.completo || ''}, lojaRow ? el('b', {}, 'Loja') : r.nome),
-        el('td', {class: 'n num'}, f0.format(r.tot), el('span', {class: 'mut'}, ' / ', fantasma(f0.format(r.fic) + ' fictícias'), ' ' + f0.format(r.fic))),
+        el('td', {class: 'n num'}, f0.format(r.tot), el('span', {class: 'mut'}, ' / ' + f0.format(r.fic))),
         el('td', {class: 'n num'}, el('span', {class: 'pill ' + (isFinite(r.t) ? (ok ? 'ok' : 'bad') : ''), title: 'Meta: ' + f1.format(meta) + ' min'}, fmtT(r.t))),
         el('td', {class: 'n'}, lojaRow ? el('span', {class: 'mut sm'}, 'referência') : compara(r)),
         el('td', {class: 'n'}, lojaRow ? '' : r.nivel ? el('span', {class: 'nv nv-' + r.nivel}, r.nivel) : el('span', {class: 'mut sm', title: 'Menos de ' + E.cfg.nivel.minAtendimentos + ' atendimentos no período do ranking'}, 'sem nível')),
@@ -693,10 +697,10 @@
     for (let i = 2; i < arguments.length; i++) { const c = arguments[i]; if (c === '' || c == null) continue; n.append(c instanceof Node ? c : document.createTextNode(String(c))); }
     return n;
   }
-  /** Ícone de senha fictícia: fantasma em traço fino, herda a cor do texto. */
+  /** Ícone em traço fino (não usado hoje na tela). */
   function fantasma(rotulo) {
     const sp = document.createElement('span');
-    sp.className = 'ghost'; sp.setAttribute('role', 'img'); sp.setAttribute('aria-label', rotulo || 'fictícia'); sp.title = rotulo || 'Senha fictícia';
+    sp.className = 'ghost'; sp.setAttribute('role', 'img'); sp.setAttribute('aria-label', rotulo || ''); if (rotulo) sp.title = rotulo;
     sp.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M3.5 13.5V7.2a4.5 4.5 0 0 1 9 0v6.3l-1.5-1.2-1.5 1.2-1.5-1.2-1.5 1.2-1.5-1.2z"/>' +
       '<circle cx="6.4" cy="7.4" r=".75" fill="currentColor" stroke="none"/><circle cx="9.6" cy="7.4" r=".75" fill="currentColor" stroke="none"/></svg>';

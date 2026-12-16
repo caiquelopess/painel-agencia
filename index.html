@@ -390,6 +390,53 @@ table.quadro tfoot tr:first-child th,table.quadro tfoot tr:first-child td{border
 .qleg{margin-top:12px;font-size:12px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap}
 .qleg span{display:inline-flex;align-items:center;gap:6px}.qleg i.qc{min-width:14px;width:14px;height:14px;padding:0;border-radius:4px}
 table.quadro tbody th{position:sticky;left:0;z-index:1;background:var(--panel)}
+
+/* ===== Movimento (PRINCIPIOS-UX.md) ===== */
+:root{--t-rapido:120ms;--t-medio:200ms;--t-lento:320ms;--mola:cubic-bezier(.34,1.56,.64,1);--ease-in:cubic-bezier(.4,0,1,1);
+  --elev-1:0 1px 2px rgba(0,0,0,.08);--elev-2:0 8px 24px rgba(0,0,0,.18);--elev-3:0 18px 40px rgba(0,0,0,.28)}
+/* stagger: blocos da aba entram em cascata (40 ms entre um e outro, no máximo 8) */
+@keyframes entraBloco{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.view.entra>*{animation:entraBloco var(--t-lento) var(--ease) both}
+.view.entra>*:nth-child(2){animation-delay:40ms}.view.entra>*:nth-child(3){animation-delay:80ms}.view.entra>*:nth-child(4){animation-delay:120ms}
+.view.entra>*:nth-child(5){animation-delay:160ms}.view.entra>*:nth-child(6){animation-delay:200ms}.view.entra>*:nth-child(7){animation-delay:240ms}.view.entra>*:nth-child(n+8){animation-delay:280ms}
+#es-corpo.entra>*,#aj-corpo.entra>*{animation:entraBloco var(--t-lento) var(--ease) both}
+#es-corpo.entra>*:nth-child(2),#aj-corpo.entra>*:nth-child(2){animation-delay:50ms}#es-corpo.entra>*:nth-child(n+3),#aj-corpo.entra>*:nth-child(n+3){animation-delay:100ms}
+/* continuidade: troca de aba com transição curta de página */
+::view-transition-old(root){animation:var(--t-rapido) var(--ease-in) both vtSai}
+::view-transition-new(root){animation:var(--t-medio) var(--ease) both vtEntra}
+@keyframes vtSai{to{opacity:0}}@keyframes vtEntra{from{opacity:0;transform:translateY(6px)}}
+/* limiar de Doherty: barra de progresso só aparece se a resposta passar de 300 ms */
+#progresso{position:fixed;left:0;top:0;height:3px;width:100%;z-index:200;pointer-events:none;transform:scaleX(0);transform-origin:0 50%;background:var(--c1);opacity:0}
+#progresso.on{opacity:1;animation:prog 2.4s cubic-bezier(.1,.6,.2,1) forwards}
+#progresso.fim{animation:none;transform:scaleX(1);opacity:0;transition:transform var(--t-medio) var(--ease),opacity var(--t-lento) var(--ease-in) var(--t-medio)}
+@keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(.85)}}
+/* efeito elástico + entrada e saída suave: entra desacelerando com leve sobra, sai acelerando e mais rápido */
+.toast{transition:opacity var(--t-lento) var(--ease),transform var(--t-lento) var(--mola)}
+@starting-style{.toast{opacity:0;transform:translateY(14px) scale(.96)}}
+.toast.sai{opacity:0;transform:translateY(6px) scale(.98);transition:opacity var(--t-rapido) var(--ease-in),transform var(--t-rapido) var(--ease-in)}
+dialog[open]{transition:opacity var(--t-medio) var(--ease),transform var(--t-medio) var(--mola)}
+@starting-style{dialog[open]{opacity:0;transform:scale(.92)}}
+.gm{animation:none;transition:opacity var(--t-medio) var(--ease),transform var(--t-medio) var(--mola);box-shadow:var(--elev-2)}
+@starting-style{.gm{opacity:0;transform:scale(.9)}}
+/* comprimir e esticar + antecipação + volume no arrastar */
+@keyframes levanta{0%{transform:scale(1)}35%{transform:scale(.95)}100%{transform:rotate(-2deg) scale(1.06)}}
+.qc.gfant{animation:levanta var(--t-medio) var(--ease) forwards;box-shadow:var(--elev-3);transform:rotate(-2deg) scale(1.06)}
+button.qc.gc{transition:transform var(--t-rapido) var(--ease),box-shadow var(--t-rapido) var(--ease),filter var(--t-rapido)}
+button.qc.gc:active{transform:scale(.94)}
+.qc.galvo{transform:scale(1.06);transition:transform var(--t-medio) var(--mola)}
+.tab:active,.fchip:active{transform:scale(.96)}
+/* lei de Fitts: alvos de toque de pelo menos 44 px em tela de toque */
+@media (pointer:coarse){.btn,.tab,.gm-i,.in,select.in{min-height:44px}button.qc.gc{min-height:40px}.gm-i{padding:12px 10px}}
+/* von Restorff: o alerta crítico é o único elemento vermelho e pulsante da tela */
+/* pico e fim: publicar a escala ganha um brilho curto que percorre o cartão */
+.festa{position:relative;overflow:hidden}
+.festa::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--ok,#16a34a) 22%,transparent) 50%,transparent 70%);transform:translateX(-100%);animation:varre .9s var(--ease) .1s forwards}
+.festa{box-shadow:0 0 0 2px color-mix(in srgb,var(--ok,#16a34a) 55%,transparent);transition:box-shadow var(--t-lento) var(--ease)}
+@keyframes varre{to{transform:translateX(100%)}}
+/* ação secundária: o ✓ de "salvo" aparece com um pulinho */
+#es-estado.ok-pop::before{content:'✓ ';display:inline-block;color:var(--ok,#16a34a);animation:okPop var(--t-lento) var(--mola)}
+@keyframes okPop{from{transform:scale(0)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.view.entra>*,#es-corpo.entra>*,#aj-corpo.entra>*,.qc.gfant,.festa::after{animation:none}::view-transition-old(root),::view-transition-new(root){animation:none}#progresso.on{animation:none;transform:scaleX(.6)}}
 </style>
 </head>
 <body>
@@ -554,9 +601,9 @@ table.quadro tbody th{position:sticky;left:0;z-index:1;background:var(--panel)}
     <div class="seg" data-f="dias" role="group" aria-label="Tipo de dia">
       <button type="button" data-v="uteis">Seg a sex</button><button type="button" data-v="sabado">Sábados</button>
     </div></fieldset>
-  <fieldset class="df-g"><legend>Senhas fictícias <span class="ghost" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3.5 13.5V7.2a4.5 4.5 0 0 1 9 0v6.3l-1.5-1.2-1.5 1.2-1.5-1.2-1.5 1.2-1.5-1.2z"/><circle cx="6.4" cy="7.4" r=".75" fill="currentColor" stroke="none"/><circle cx="9.6" cy="7.4" r=".75" fill="currentColor" stroke="none"/></svg></span></legend>
-    <div class="seg" data-f="fict" role="group" aria-label="Senhas fictícias">
-      <button type="button" data-v="incluir">Incluir</button><button type="button" data-v="excluir">Excluir</button><button type="button" data-v="so">Só elas</button>
+  <fieldset class="df-g"><legend>Contagem</legend>
+    <div class="seg" data-f="fict" role="group" aria-label="Contagem">
+      <button type="button" data-v="incluir">Total</button><button type="button" data-v="excluir">Base</button><button type="button" data-v="so">Extra</button>
     </div></fieldset>
   <div class="dl-b"><button type="button" class="btn" id="f-limpar">Voltar ao padrão</button><button class="btn pri" value="ok">Pronto</button></div>
 </form></dialog>
@@ -567,6 +614,7 @@ table.quadro tbody th{position:sticky;left:0;z-index:1;background:var(--panel)}
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="motor.js"></script>
+<script src="movimento.js"></script>
 <script src="painel.js"></script>
 <script src="grade.js"></script>
 <script src="escalas.js"></script>

@@ -23,7 +23,7 @@
     if (!S.esc || S.esc.semana !== S.semana || (srv && srv.rev > (S.esc.rev || 0) && !S.fila)) S.esc = srv ? JSON.parse(JSON.stringify(srv)) : null;
   }
 
-  /* demanda média de senhas por meia hora (seg a sex ou sábado, últimos 60 dias, sem feriados nem fictícias) */
+  /* demanda média de senhas por meia hora (seg a sex ou sábado, últimos 60 dias, sem feriados nem senhas extras) */
   function demanda(tipo) {
     const fim = P.ultimoDia(); if (!fim) return null;
     const ini = P.somaDias(fim, -59), soma = {}, dias = new Set();
@@ -65,7 +65,11 @@
       if (S.fila) enviar();
     }
   }
-  function estado(t, ruim) { S.estado = t; const n = $('#es-estado'); if (n) { n.textContent = t; n.classList.toggle('ruim', !!ruim); } }
+  function estado(t, ruim) {
+    S.estado = t; const n = $('#es-estado'); if (!n) return;
+    n.textContent = t; n.classList.toggle('ruim', !!ruim);
+    if (/^Salvo/.test(t) && window.Movimento) window.Movimento.confirmado(n); else n.classList.remove('ok-pop');
+  }
   window.addEventListener('beforeunload', (ev) => { if (S.fila || S.salvando) { ev.preventDefault(); ev.returnValue = ''; } });
 
   /* ---------- ações ---------- */
@@ -105,6 +109,7 @@
     if (pub && !await P.confirmar('Voltar para rascunho?', el('p', {}, 'Quem tem acesso de visualizador deixa de ver esta semana até você publicar de novo.'), 'Voltar para rascunho')) return;
     S.esc.status = pub ? 'rascunho' : 'publicada';
     mudou(pub ? 'A escala voltou para rascunho.' : 'Escala publicada: quem tem acesso já vê.');
+    if (!pub && window.Movimento) window.Movimento.comemorar($('#es-corpo .card'));
   }
 
   async function excluir() {
@@ -165,6 +170,7 @@
     if (E.view !== 'escalas') return;
     escolherSemana(); carregarEsc();
     const box = $('#es-corpo'), g = gestao(), e = S.esc, rk = rank();
+    if (animar && window.Movimento) window.Movimento.entrada(box);
     $('#es-sem').textContent = 'Semana de ' + rotulo(S.semana) + (S.semana === semanaAtual() ? ' · esta semana' : S.semana > semanaAtual() ? ' · próxima' + (S.semana > M.somaDias(semanaAtual(), 7) ? 's' : '') : '');
     const st = $('#es-status');
     st.hidden = !e; if (e) { st.textContent = e.status === 'publicada' ? 'Publicada' : 'Rascunho'; st.className = 'tag ' + (e.status === 'publicada' ? 'ok' : 'warn'); }
@@ -231,6 +237,7 @@
     const rev = S.esc.rev; S.esc = JSON.parse(h.esc); S.esc.rev = rev; mudou('Desfeito.');
   }
   function definir(id, j, v) {
+    setTimeout(() => { if (window.Movimento) window.Movimento.pousar([document.querySelector('.gc[data-id="' + id + '"][data-j="' + j + '"]')]); }, 0);
     editar((g) => { g[id][j] = v; if (j === 5) g[id] = G.ajustarSabado(g[id]); },
       nomeDe(id) + ', ' + NOMES_D[j] + ': ' + (v ? curtoT(v) : 'folga') + '.');
   }
@@ -239,6 +246,8 @@
       nomeDe(id) + ': ' + (t === 'ab' ? 'abertura' : 'fechamento') + ' de segunda a sexta.');
   }
   function trocarCelulas(a, b) {
+    const pousa = () => { if (window.Movimento) window.Movimento.pousar([a, b].map((c) => document.querySelector('.gc[data-id="' + c.id + '"][data-j="' + c.j + '"]'))); };
+    setTimeout(pousa, 0);
     editar((g) => {
       const va = g[a.id][a.j], vb = g[b.id][b.j]; g[a.id][a.j] = vb; g[b.id][b.j] = va;
       if (a.j === 5) g[a.id] = G.ajustarSabado(g[a.id]); if (b.j === 5 && b.id !== a.id) g[b.id] = G.ajustarSabado(g[b.id]);
@@ -305,11 +314,16 @@
     const a = arr; arr = null; S.arrastando = false;
     P.$$('.gc.galvo').forEach((n) => n.classList.remove('galvo'));
     if (!a.on) { abrirMenu(a.cel, a.id, a.j); return; }
-    a.g.remove(); a.cel.classList.remove('gorig');
     const t = ev && document.elementFromPoint(ev.clientX, ev.clientY), c = t && t.closest('.gc[data-id]');
-    if (!c || c === a.cel) return;
-    const b = {id: c.dataset.id, j: +c.dataset.j};
-    if (b.id !== a.id && b.j !== a.j) { P.toast('Solte na mesma linha (muda o dia) ou na mesma coluna (troca entre pessoas).', true); return; }
+    const b = c && c !== a.cel ? {id: c.dataset.id, j: +c.dataset.j} : null;
+    const valido = b && (b.id === a.id || b.j === a.j);
+    if (!valido) { // arco: volta para o lugar em vez de sumir
+      const fim = () => { a.g.remove(); a.cel.classList.remove('gorig'); };
+      if (window.Movimento) window.Movimento.voltar(a.g, a.cel, fim); else fim();
+      if (b) P.toast('Solte na mesma linha (muda o dia) ou na mesma coluna (troca entre pessoas).', true);
+      return;
+    }
+    a.g.remove(); a.cel.classList.remove('gorig');
     trocarCelulas({id: a.id, j: a.j}, b);
   }
   document.addEventListener('pointerup', fimArraste);

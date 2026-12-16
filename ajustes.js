@@ -62,7 +62,7 @@
             campo('Sai no mínimo quantas horas depois de entrar', i.minH), campo('No máximo', i.maxH), campo('Nunca sair às', i.proib),
             campo('Só tem almoço quem trabalha mais de (h)', i.tmin), campo('Máximo de rápidos (A/B) saindo juntos', i.rap),
             campo('Máximo da mesa saindo juntos', i.junt, 'Quantas pessoas da mesa podem começar o almoço no mesmo horário.'))),
-        el('div', {class: 'card'}, el('h2', {}, 'Níveis A a E'), el('p', {class: 'mut sm'}, 'Índice = TMA da pessoa ÷ TMA da equipe, sem senhas fictícias. Só a gestão vê. Velocidade não é qualidade: serve só para a escala.'),
+        el('div', {class: 'card'}, el('h2', {}, 'Níveis A a E'), el('p', {class: 'mut sm'}, 'Índice = TMA da pessoa ÷ TMA da equipe. Só a gestão vê. Velocidade não é qualidade: serve só para a escala.'),
           el('div', {class: 'form'}, campo('A até', i.cortes[0]), campo('B até', i.cortes[1]), campo('C até', i.cortes[2]), campo('D até (acima = E)', i.cortes[3]),
             campo('Mínimo de atendimentos para ter nível', i.minAt), campo('Dias considerados', i.dias)))),
       el('div', {class: 'grid2'},
