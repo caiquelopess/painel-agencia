@@ -179,8 +179,8 @@
       const ant = anteriorA(S.semana);
       box.replaceChildren(el('div', {class: 'card vazio-es'},
         el('h2', {}, g ? 'Ainda não há escala para esta semana' : 'A escala desta semana ainda não foi publicada'),
-        g ? el('p', {class: 'mut'}, ant ? 'O rodízio parte dos turnos da semana de ' + rotulo(ant.semana) + ': cada pessoa da mesa e da triagem troca de turno, com a equipe do sábado na folga certa, equilibrando saídas tarde das últimas 4 semanas e espalhando os mais rápidos. Depois você ajusta à vontade.' : 'Crie em branco e preencha os turnos.') : el('p', {class: 'mut'}, 'Volte mais tarde ou fale com a gestão.'),
-        g ? el('div', {class: 'acts'}, ant ? el('button', {class: 'btn pri', onclick: () => criar('rodizio')}, 'Gerar pelo rodízio') : '', el('button', {class: 'btn', onclick: () => criar('branco')}, 'Criar em branco')) : ''));
+        g ? el('p', {class: 'mut'}, ant ? 'O rodízio parte da semana de ' + rotulo(ant.semana) + ': a mesa inverte abertura e fechamento, no sábado trabalha a equipe da vez e quem trabalha no sábado ganha uma folga na semana. Depois você ajusta tocando nos horários ou arrastando.' : 'Crie em branco e preencha os turnos.') : el('p', {class: 'mut'}, 'Volte mais tarde ou fale com a gestão.'),
+        g ? el('div', {class: 'acts'}, ant ? el('button', {class: 'btn pri', onclick: gerarDeNovo}, 'Gerar pelo rodízio') : '', el('button', {class: 'btn', onclick: () => criar('branco')}, 'Criar em branco')) : ''));
       return;
     }
     let avisos = M.validar(e, E.equipe, rk, E.cfg, E.escalas);
@@ -192,52 +192,188 @@
     $('#es-lead').textContent = (e.status === 'publicada' ? 'Escala publicada' : 'Rascunho') + ' · ' + Object.keys(e.turnos || {}).filter((id) => M.turno(e.turnos[id].u) || M.turno(e.turnos[id].s)).length + ' pessoas na escala, ' +
       almocos + ' com almoço marcado. Sábado ' + rotuloSab(e.semana) + ': folga a equipe ' + M.equipeFolga(e.semana, E.cfg) + '. ' + (nErro + nAv ? (nErro ? nErro + ' problema(s) e ' : '') + nAv + ' aviso(s).' : 'Todas as regras atendidas.') + (e.por ? ' Última alteração: ' + e.por + '.' : '');
 
-    const filhos = [];
-    if (avisos.length) filhos.push(cardAvisos(avisos));
-    filhos.push(cardQuadro(e));
-    filhos.push(cardDia(e, rk, animar));
-    filhos.push(cardCobertura(e, rk, animar));
-    filhos.push(cardAlmoco(e));
-    filhos.push(cardTabela(e, rk));
-    if ((e.trocas || []).length || g) filhos.push(cardTrocas(e));
-    if (Object.keys(e.dias || {}).length || g) filhos.push(cardDias(e));
+    const filhos = [cardGrade(e)];
+    const avs = avisos.filter((v) => !/ajuste para trabalhar|equipe [A-F], que folga/.test(v.txt) || v.tipo === 'erro');
+    if (avs.length) filhos.push(cardAvisos(avs));
     if (e.obs || g) filhos.push(cardObs(e));
+    filhos.push(el('div', {class: 'card mais'}, el('button', {class: 'btn', 'aria-expanded': String(!!S.detalhes), onclick: () => { S.detalhes = !S.detalhes; desenhar(true); }},
+      (S.detalhes ? '▾ Esconder' : '▸ Mais detalhes') + ': almoço, linha do dia, cobertura, trocas e ajustes')));
+    if (S.detalhes) {
+      filhos.push(cardDia(e, rk, animar));
+      filhos.push(cardCobertura(e, rk, animar));
+      filhos.push(cardAlmoco(e));
+      filhos.push(cardTabela(e, rk));
+      if ((e.trocas || []).length || g) filhos.push(cardTrocas(e));
+      if (Object.keys(e.dias || {}).length || g) filhos.push(cardDias(e));
+    }
     box.replaceChildren(...filhos);
     filhos.forEach((c) => c._depois && c._depois());
   }
 
-  /* Quadro da semana: uma linha por pessoa, uma coluna por dia (igual à imagem enviada ao grupo). */
-  function cardQuadro(e) {
-    const NOMES = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-    const dias = NOMES.map((n, k) => { const d = M.somaDias(e.semana, k); return {d: d, r: n + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7), sab: k === 5, fer: P.feriado(d)}; });
-    const tur = dias.map((x) => { const o = {}; M.turnosDoDia(e, E.equipe, x.d).forEach((t) => { o[t.id] = t.t; }); return o; });
+  /* ---------- grade editável (pessoa x dia) ---------- */
+  const G = window.Grade;
+  const NOMES_D = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const curtoT = (t) => t.replace('-', '–').replace(/:00/g, 'h').replace(/^0/, '').replace(/–0/, '–');
+  const hhmm = (m) => (m < 0 ? '−' : '') + Math.floor(Math.abs(m) / 60) + 'h' + (Math.abs(m) % 60 ? String(Math.abs(m) % 60).padStart(2, '0') : '');
+  const fecharMenu = () => { const m = document.getElementById('gr-menu'); if (m) m.remove(); };
+
+  function editar(fn, msg, depois) {
+    const e = S.esc, g = G.grade(e, E.equipe, E.cfg);
+    S.hist = S.hist || []; S.hist.push({semana: e.semana, esc: JSON.stringify(e)}); if (S.hist.length > 50) S.hist.shift();
+    fn(g);
+    G.compilar(e, g, E.equipe, E.cfg);
+    if (depois) depois(e);
+    mudou(msg);
+  }
+  function desfazerGrade() {
+    const h = (S.hist || []).filter((x) => x.semana === S.semana).pop(); if (!h) return;
+    S.hist.splice(S.hist.lastIndexOf(h), 1);
+    const rev = S.esc.rev; S.esc = JSON.parse(h.esc); S.esc.rev = rev; mudou('Desfeito.');
+  }
+  function definir(id, j, v) {
+    editar((g) => { g[id][j] = v; if (j === 5) g[id] = G.ajustarSabado(g[id]); },
+      nomeDe(id) + ', ' + NOMES_D[j] + ': ' + (v ? curtoT(v) : 'folga') + '.');
+  }
+  function semanaToda(id, t) {
+    editar((g) => { const comSab = G.trabalha(g[id][5]); g[id] = g[id].map((v, j) => (j < 5 && G.trabalha(v) ? G.padrao(t, comSab) : v)); },
+      nomeDe(id) + ': ' + (t === 'ab' ? 'abertura' : 'fechamento') + ' de segunda a sexta.');
+  }
+  function trocarCelulas(a, b) {
+    editar((g) => {
+      const va = g[a.id][a.j], vb = g[b.id][b.j]; g[a.id][a.j] = vb; g[b.id][b.j] = va;
+      if (a.j === 5) g[a.id] = G.ajustarSabado(g[a.id]); if (b.j === 5 && b.id !== a.id) g[b.id] = G.ajustarSabado(g[b.id]);
+      if (a.id === b.id && (a.j === 5 || b.j === 5)) g[a.id] = G.ajustarSabado(g[a.id]);
+    }, a.id === b.id ? nomeDe(a.id) + ': ' + NOMES_D[a.j] + ' ⇄ ' + NOMES_D[b.j] + '.' : NOMES_D[a.j] + ': ' + nomeDe(a.id) + ' ⇄ ' + nomeDe(b.id) + '.');
+  }
+
+  function abrirMenu(cel, id, j) {
+    fecharMenu();
+    const g = G.grade(S.esc, E.equipe, E.cfg), lin = g[id], v = lin[j], p = E.equipe.find((x) => x.id === id), comSab = G.trabalha(lin[5]);
+    const it = (txt, sub, fn, atual) => el('button', {class: 'gm-i' + (atual ? ' on' : ''), role: 'menuitem', onclick: () => { fecharMenu(); fn(); }}, el('span', {}, txt), sub ? el('small', {}, sub) : '');
+    const itens = [];
+    if (j === 5) {
+      itens.push(it('Trabalha', '9h–18h · horário do sábado', () => definir(id, 5, G.PADRAO.sabado), v === G.PADRAO.sabado));
+    } else if (p.funcao !== 'estagio') {
+      itens.push(it('Abertura', curtoT(G.padrao('ab', comSab)), () => definir(id, j, G.padrao('ab', comSab)), G.tipo(v) === 'ab'));
+      itens.push(it('Fechamento', curtoT(G.padrao('fc', comSab)), () => definir(id, j, G.padrao('fc', comSab)), G.tipo(v) === 'fc'));
+    }
+    itens.push(it('Folga', '', () => definir(id, j, ''), v === ''));
+    itens.push(it('Outro horário…', '', async () => {
+      const inp = el('input', {class: 'in num', value: G.trabalha(v) ? v : '', placeholder: '09:00-18:00', 'aria-label': 'Horário'});
+      setTimeout(() => inp.focus(), 50);
+      if (!await P.confirmar(nomeDe(id) + ' · ' + NOMES_D[j], el('label', {class: 'fld'}, 'Horário (ex.: 09:00-15:00 ou 9-15)', inp), 'Usar')) return;
+      const t = M.textoTurno(inp.value.trim()); if (!t) { P.toast('Horário inválido. Use, por exemplo, 09:00-15:00.', true); return; }
+      definir(id, j, t);
+    }));
+    if (j < 5 && p.funcao !== 'estagio') {
+      itens.push(el('div', {class: 'gm-s'}, 'Semana toda (seg a sex)'));
+      itens.push(it('Abertura', curtoT(G.padrao('ab', comSab)), () => semanaToda(id, 'ab')));
+      itens.push(it('Fechamento', curtoT(G.padrao('fc', comSab)), () => semanaToda(id, 'fc')));
+    }
+    const m = el('div', {id: 'gr-menu', class: 'gm', role: 'menu'}, el('div', {class: 'gm-t'}, nomeDe(id) + ' · ' + NOMES_D[j] + ' ' + G.datas(S.esc.semana)[j].slice(8, 10)), ...itens);
+    document.body.append(m);
+    const r = cel.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = (r.bottom + 4 + m.offsetHeight > innerHeight ? Math.max(8, r.top - m.offsetHeight - 4) : r.bottom + 4) + 'px';
+    const b = m.querySelector('.gm-i.on') || m.querySelector('.gm-i'); if (b) b.focus();
+  }
+  document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#gr-menu') && !ev.target.closest('.gc')) fecharMenu(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharMenu(); });
+  window.addEventListener('scroll', fecharMenu, true);
+
+  // arrastar uma célula sobre outra da mesma linha ou coluna = trocar
+  let arr = null;
+  function iniciarArraste(ev, cel) {
+    if (ev.button > 0) return;
+    arr = {cel: cel, x: ev.clientX, y: ev.clientY, on: false, id: cel.dataset.id, j: +cel.dataset.j};
+  }
+  document.addEventListener('pointermove', (ev) => {
+    if (!arr) return;
+    if (!arr.on) {
+      if (Math.hypot(ev.clientX - arr.x, ev.clientY - arr.y) < 6) return;
+      arr.on = true; S.arrastando = true; fecharMenu();
+      arr.g = arr.cel.cloneNode(true); arr.g.classList.add('gfant'); document.body.append(arr.g); arr.cel.classList.add('gorig');
+    }
+    ev.preventDefault();
+    arr.g.style.left = (ev.clientX - 40) + 'px'; arr.g.style.top = (ev.clientY - 16) + 'px';
+    P.$$('.gc.galvo').forEach((n) => n.classList.remove('galvo'));
+    const t = document.elementFromPoint(ev.clientX, ev.clientY), c = t && t.closest('.gc[data-id]');
+    if (c && c !== arr.cel && (c.dataset.id === arr.id || +c.dataset.j === arr.j)) c.classList.add('galvo');
+  }, {passive: false});
+  function fimArraste(ev) {
+    if (!arr) return;
+    const a = arr; arr = null; S.arrastando = false;
+    P.$$('.gc.galvo').forEach((n) => n.classList.remove('galvo'));
+    if (!a.on) { abrirMenu(a.cel, a.id, a.j); return; }
+    a.g.remove(); a.cel.classList.remove('gorig');
+    const t = ev && document.elementFromPoint(ev.clientX, ev.clientY), c = t && t.closest('.gc[data-id]');
+    if (!c || c === a.cel) return;
+    const b = {id: c.dataset.id, j: +c.dataset.j};
+    if (b.id !== a.id && b.j !== a.j) { P.toast('Solte na mesma linha (muda o dia) ou na mesma coluna (troca entre pessoas).', true); return; }
+    trocarCelulas({id: a.id, j: a.j}, b);
+  }
+  document.addEventListener('pointerup', fimArraste);
+  document.addEventListener('pointercancel', () => { if (arr && arr.g) { arr.g.remove(); arr.cel.classList.remove('gorig'); } arr = null; S.arrastando = false; });
+
+  function cardGrade(e) {
+    const g = G.grade(e, E.equipe, E.cfg), ds = G.datas(e.semana), edita = gestao(), P2 = M.porId(E.equipe);
+    const c = G.contagem(g, E.equipe);
     const grupos = [['mesa', 'Mesa'], ['triagem', 'Triagem'], ['estagio', 'Estágio']];
-    const curto = (t) => t.replace('-', '–').replace(/:00/g, 'h').replace(/^0/, '').replace(/–0/, '–');
-    const cls = (p, t) => (p.funcao === 'estagio' ? 'qt' : t.slice(0, 2) === '09' ? 'qa' : /20:00$/.test(t) ? 'qf' : 'qm');
+    const cls = (p, v) => (v === G.FERIADO ? 'qx' : v === G.FERIAS ? 'qv' : v === '' ? 'qo' : p.funcao === 'estagio' ? 'qt' : G.tipo(v) === 'ab' ? 'qa' : G.tipo(v) === 'fc' ? 'qf' : 'qm');
+    const txt = (v) => (v === G.FERIADO ? 'Feriado' : v === G.FERIAS ? 'Férias' : v === '' ? 'Folga' : curtoT(v));
     const lin = [];
     grupos.forEach(([f, rot]) => {
-      const ps = E.equipe.filter((p) => p.ativo !== false && (p.funcao || 'mesa') === f && (e.turnos[p.id] || tur.some((o) => o[p.id])));
-      if (!ps.length) return;
-      lin.push(el('tr', {class: 'qg'}, el('td', {colspan: String(dias.length + 1)}, rot)));
-      ps.forEach((p) => lin.push(el('tr', {'data-p': p.id}, el('th', {}, p.nome, p.equipeSab ? el('small', {}, ' equipe ' + p.equipeSab) : ''),
-        ...dias.map((x, j) => {
-          const t = tur[j][p.id];
-          const [c, txt] = x.fer ? ['qx', 'Feriado'] : M.emFerias(p, x.d) ? ['qv', 'Férias'] : t ? [cls(p, t), curto(t)] : ['qo', 'Folga'];
-          return el('td', {}, el('span', {class: 'qc ' + c}, txt));
-        }))));
+      const ids = Object.keys(g).filter((id) => (P2[id].funcao || 'mesa') === f);
+      if (!ids.length) return;
+      lin.push(el('tr', {class: 'qg'}, el('td', {colspan: String(ds.length + 2)}, rot)));
+      ids.forEach((id) => {
+        const p = P2[id], h = G.horas(g[id], p);
+        lin.push(el('tr', {'data-p': id}, el('th', {}, p.nome, p.equipeSab ? el('small', {}, ' equipe ' + p.equipeSab) : ''),
+          ...g[id].map((v, j) => {
+            const fixo = v === G.FERIADO || v === G.FERIAS;
+            const cel = el(edita && !fixo ? 'button' : 'span', {class: 'qc gc ' + cls(p, v), 'data-id': id, 'data-j': String(j), 'aria-label': p.nome + ', ' + NOMES_D[j] + ': ' + txt(v) + (edita && !fixo ? '. Enter abre as opções; arraste para trocar.' : '')}, txt(v));
+            if (edita && !fixo) {
+              cel.addEventListener('pointerdown', (ev) => iniciarArraste(ev, cel));
+              cel.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirMenu(cel, id, j); } });
+              cel.addEventListener('click', (ev) => { if (ev.detail === 0) abrirMenu(cel, id, j); });
+            }
+            return el('td', {}, cel);
+          }),
+          el('td', {class: 'gh' + (h.dif ? ' ruim' : ''), title: 'Trabalhadas ' + hhmm(h.min) + (h.cred ? ' + ' + hhmm(Math.min(h.cred, h.meta)) + ' de feriado/férias' : '') + '. Meta ' + hhmm(h.meta) + '.'},
+            h.dif ? hhmm(h.total) + ' (' + (h.dif > 0 ? '+' : '') + hhmm(h.dif) + ')' : hhmm(h.total) + ' ✓')));
+      });
     });
-    const conta = (f, teste) => dias.map((x, j) => el('td', {}, x.fer ? '—' : String(E.equipe.filter((p) => p.ativo !== false && (p.funcao || 'mesa') === f && teste(p, x, j)).length)));
-    const trab = (p, x, j) => !!tur[j][p.id], folga = (p, x, j) => !tur[j][p.id] && !M.emFerias(p, x.d) && !!e.turnos[p.id];
-    const rodape = [['Na mesa', conta('mesa', trab)], ['Na triagem', conta('triagem', trab)], ['Folgas da mesa', conta('mesa', folga)], ['Folgas da triagem', conta('triagem', folga)]]
-      .map(([r, tds]) => el('tr', {}, el('th', {}, r), ...tds));
-    const baixo = dias.filter((x, j) => !x.sab && !x.fer && E.equipe.filter((p) => p.funcao !== 'estagio' && tur[j][p.id]).length < 12).map((x) => x.r);
-    return el('div', {class: 'card'}, el('div', {class: 'hd'}, el('div', {}, el('h2', {}, 'Quadro da semana'),
-      el('div', {class: 'mut sm'}, 'Loja: seg a sex 9h–20h, sáb 9h–18h. Mínimo de 12 (mesa + triagem) de segunda a sexta.' + (baixo.length ? ' Abaixo do mínimo: ' + baixo.join(', ') + '.' : '')))),
-      el('div', {class: 'twrap'}, el('table', {class: 'quadro'},
-        el('thead', {}, el('tr', {}, el('th', {}), ...dias.map((x) => el('th', {class: x.sab ? 'sab' : ''}, x.r)))),
+    const feri = ds.map((d) => P.feriado(d));
+    const linhaC = (rot, arr2, alerta) => el('tr', {}, el('th', {}, rot), ...arr2.map((n, j) => el('td', {class: alerta && alerta(n, j) ? 'ruim' : ''}, feri[j] ? '—' : String(n))), el('td', {}));
+    const tot = c.mesa.map((n, j) => n + c.triagem[j]);
+    const baixo = (n, j) => j < 5 && !feri[j] && tot[j] < 12;
+    const rodape = [linhaC('Mesa + triagem', tot, baixo), linhaC('Na mesa', c.mesa), linhaC('Na triagem', c.triagem), linhaC('Abrem às 9h', c.abre), linhaC('Folgas da mesa', c.folgaMesa), linhaC('Folgas da triagem', c.folgaTriagem)];
+    const nBaixo = tot.filter((n, j) => baixo(n, j)).length, nHoras = Object.keys(g).filter((id) => G.horas(g[id], P2[id]).dif).length;
+    const temHist = (S.hist || []).some((x) => x.semana === e.semana);
+    const resumo = el('div', {class: 'gres'},
+      el('span', {class: 'tag ' + (nBaixo ? 'bad' : 'ok')}, nBaixo ? nBaixo + ' dia(s) abaixo de 12' : 'Mínimo de 12 atendido'),
+      el('span', {class: 'tag ' + (nHoras ? 'warn' : 'ok')}, nHoras ? nHoras + ' pessoa(s) fora de 42h' : 'Todos com 42h'),
+      el('span', {class: 'tag'}, 'Sábado ' + ds[5].slice(8, 10) + '/' + ds[5].slice(5, 7) + ': folga a equipe ' + M.equipeFolga(e.semana, E.cfg)));
+    return el('div', {class: 'card'}, el('div', {class: 'hd'}, el('div', {}, el('h2', {}, 'Escala da semana'),
+      el('div', {class: 'mut sm'}, edita ? 'Toque num horário para mudar. Arraste para trocar: na mesma coluna troca duas pessoas no dia; na mesma linha muda a folga de dia. Salva sozinho.' : 'Loja: seg a sex 9h–20h, sáb 9h–18h.')),
+      edita ? el('div', {class: 'acts'}, el('button', {class: 'btn sm', disabled: temHist ? null : 'disabled', onclick: desfazerGrade}, '↶ Desfazer'),
+        el('button', {class: 'btn sm', onclick: gerarDeNovo, title: 'Refaz a semana a partir da anterior: a mesa inverte abertura e fechamento, a equipe do sábado alterna e as folgas andam um dia.'}, '↻ Gerar pelo rodízio')) : ''),
+      resumo,
+      el('div', {class: 'twrap'}, el('table', {class: 'quadro grade'},
+        el('thead', {}, el('tr', {}, el('th', {}), ...ds.map((d, j) => el('th', {class: j === 5 ? 'sab' : ''}, NOMES_D[j] + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7))), el('th', {class: 'hcol'}, 'Horas'))),
         el('tbody', {}, ...lin), el('tfoot', {}, ...rodape))),
-      el('div', {class: 'qleg'}, ...[['qa', 'Abertura 9h'], ['qf', 'Fechamento (até 20h)'], ['qm', 'Outro horário'], ['qt', 'Estágio'], ['qo', 'Folga'], ['qv', 'Férias'], ['qx', 'Feriado']]
-        .map(([c, t]) => el('span', {}, el('i', {class: 'qc ' + c}), t))));
+      el('div', {class: 'qleg'}, ...[['qa', 'Abertura 9h'], ['qf', 'Fechamento até 20h'], ['qm', 'Outro horário'], ['qt', 'Estágio'], ['qo', 'Folga'], ['qv', 'Férias'], ['qx', 'Feriado']]
+        .map(([k, t]) => el('span', {}, el('i', {class: 'qc ' + k}), t))));
+  }
+
+  async function gerarDeNovo() {
+    const ant = anteriorA(S.semana);
+    if (!ant) { P.toast('Não há semana anterior para o rodízio.', true); return; }
+    if (S.esc && !await P.confirmar('Gerar a semana de novo?', el('p', {}, 'A semana é refeita a partir da de ' + rotulo(ant.semana) + ': a mesa inverte abertura e fechamento, no sábado trabalha a equipe da vez e quem trabalha no sábado ganha uma folga na semana, um dia depois da última. Dá para desfazer.'), 'Gerar')) return;
+    if (!S.esc) S.esc = {semana: S.semana, status: 'rascunho', rev: 0, turnos: {}, almoco: {}, fixos: {}, trocas: [], obs: ''};
+    editar((g) => { const ng = G.gerar(S.semana, ant, E.equipe, E.cfg); Object.keys(g).forEach((k) => delete g[k]); Object.assign(g, ng); },
+      'Semana gerada pelo rodízio da semana de ' + rotulo(ant.semana) + ', com almoço.',
+      (e) => { e.almoco = M.gerarAlmoco(e, E.equipe, rank(), demanda('u'), E.cfg, {fixos: e.fixos}).almoco; });
   }
 
   function cardAvisos(avisos) {

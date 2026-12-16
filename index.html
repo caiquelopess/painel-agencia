@@ -363,6 +363,28 @@ table.quadro td{text-align:center;padding:0 3px}
 .qa{background:#dff3e4;color:#14532d}.qf{background:#dde8fb;color:#1e3a8a}.qm{background:#fdf0c8;color:#6b4a00}.qt{background:#efe6fb;color:#4c1d95}
 .qo{background:#eceef1;color:#5b6474}.qv{background:#e0f2fe;color:#075985;font-style:italic}.qx{background:#fde4e4;color:#991b1b}
 table.quadro tr.qg td{text-align:left;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:12px 2px 2px}
+button.qc.gc{width:100%;border:0;font:inherit;cursor:grab;touch-action:none;user-select:none;transition:transform .12s ease,box-shadow .12s ease,filter .12s}
+button.qc.gc:hover{filter:brightness(.96);box-shadow:inset 0 0 0 2px rgba(36,52,77,.35)}
+button.qc.gc:focus-visible{outline:2px solid var(--acc,#2563eb);outline-offset:2px}
+button.qc.gc:active{transform:scale(.97)}
+.qc.gorig{opacity:.35}
+.qc.galvo{box-shadow:inset 0 0 0 3px var(--acc,#2563eb);transform:scale(1.04)}
+.qc.gfant{position:fixed;z-index:1000;pointer-events:none;min-width:80px;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:rotate(-2deg);opacity:.95}
+table.grade td.gh{font-size:12px;white-space:nowrap;color:var(--ok,#15803d);font-variant-numeric:tabular-nums;padding-left:8px;text-align:right}
+table.grade td.gh.ruim{color:var(--bad,#b91c1c);font-weight:600}
+table.grade thead th.hcol{background:none;color:var(--mut)}
+table.grade tfoot td.ruim{color:var(--bad,#b91c1c);font-weight:700}
+.gres{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.gm{position:fixed;z-index:999;min-width:220px;background:var(--panel,#fff);color:inherit;border:1px solid rgba(0,0,0,.12);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:6px;animation:gmIn .12s ease-out}
+@keyframes gmIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.gm-t{font-size:12px;font-weight:700;color:var(--mut);padding:4px 8px 6px}
+.gm-s{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:8px 8px 2px;border-top:1px solid rgba(0,0,0,.08);margin-top:4px}
+.gm-i{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;background:none;font:inherit;text-align:left;padding:8px;border-radius:6px;cursor:pointer;color:inherit}
+.gm-i:hover,.gm-i:focus-visible{background:rgba(36,52,77,.08);outline:none}
+.gm-i.on{font-weight:700}.gm-i.on::after{content:'✓'}
+.gm-i small{color:var(--mut);font-variant-numeric:tabular-nums}
+.card.mais{padding:8px;background:none;box-shadow:none;border:0}
+@media (prefers-reduced-motion:reduce){.gm,button.qc.gc{animation:none;transition:none}}
 table.quadro tfoot th,table.quadro tfoot td{font-size:12px;color:var(--mut);padding-top:6px}
 table.quadro tfoot tr:first-child th,table.quadro tfoot tr:first-child td{border-top:1px solid var(--line);padding-top:10px}
 .qleg{margin-top:12px;font-size:12px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap}
@@ -546,6 +568,7 @@ table.quadro tbody th{position:sticky;left:0;z-index:1;background:var(--panel)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="motor.js"></script>
 <script src="painel.js"></script>
+<script src="grade.js"></script>
 <script src="escalas.js"></script>
 <script src="ajustes.js"></script>
 <script src="aovivo.js"></script>

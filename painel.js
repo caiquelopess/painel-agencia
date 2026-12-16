@@ -689,7 +689,7 @@
   /* ================= utilidades DOM ================= */
   function el(tag, attrs) {
     const n = document.createElement(tag);
-    Object.keys(attrs || {}).forEach((k) => { if (k.slice(0, 2) === 'on') n[k] = attrs[k]; else n.setAttribute(k, attrs[k]); });
+    Object.keys(attrs || {}).forEach((k) => { if (k.slice(0, 2) === 'on') n[k] = attrs[k]; else if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, attrs[k]); });
     for (let i = 2; i < arguments.length; i++) { const c = arguments[i]; if (c === '' || c == null) continue; n.append(c instanceof Node ? c : document.createTextNode(String(c))); }
     return n;
   }
